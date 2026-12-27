@@ -61,7 +61,7 @@ pub fn varias(
 }
 
 fn calcula(texto: &str) -> Result<Saida, Erro> {
-    let campos = Expressao.campos("").into_iter();
+    let campos = Expressao.campos("", "").into_iter();
     Expressao.calcular(&Entrada {
         campos: campos.map(|c| (c.id, texto.to_owned())).collect(),
         ..Entrada::default()

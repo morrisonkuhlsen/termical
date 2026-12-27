@@ -2,8 +2,8 @@
 
 use nucleo::expressao::resolver;
 use nucleo::formato::{ler_numero, numero, para_campo};
-use nucleo::idioma::{Idioma, usar};
-use nucleo::modo::{Entrada, Resultado, TipoCampo, modos};
+use nucleo::idioma::{Idioma, marca_decimal, usar};
+use nucleo::modo::{Acao, Entrada, Resultado, TipoCampo, modos};
 
 /// Palavras e letras que só aparecem em português.
 fn em_portugues(texto: &str) -> bool {
@@ -43,19 +43,39 @@ fn textos(texto_dos_campos: &[&str]) -> Vec<String> {
     let mut saida = Vec::new();
     for modo in modos() {
         saida.extend([modo.titulo().to_owned(), modo.resumo().to_owned()]);
-        for tecla in modo.teclas() {
-            saida.extend([tecla.nome.to_owned(), tecla.rotulo.to_owned()]);
-            let campos = modo.campos(tecla.id);
+        let todas = modo.teclas().iter().chain(modo.extras());
+        saida.extend(todas.flat_map(|t| [t.nome.to_owned(), t.rotulo.to_owned()]));
+        // As opções a que uma tecla leva direto, mais a inicial.
+        let mut opcoes = vec![modo.opcao_inicial()];
+        for tecla in modo.teclas().iter().chain(modo.extras()) {
+            for i in 0..opcoes.len() {
+                opcoes.extend(modo.troca(tecla.id, opcoes[i]));
+            }
+            opcoes.sort_unstable();
+            opcoes.dedup();
+        }
+        let contas = modo.teclas().iter().filter(|t| t.acao != Acao::Opcao);
+        for (tecla, opcao) in contas.flat_map(|t| opcoes.iter().map(move |o| (t, *o))) {
+            let campos = modo.campos(tecla.id, opcao);
             saida.extend(campos.iter().map(|c| c.rotulo.clone()));
             let padroes: Vec<String> = campos.iter().map(|c| c.padrao.clone()).collect();
-            let dados = std::iter::once(padroes).chain(
-                texto_dos_campos
-                    .iter()
-                    .map(|t| vec![(*t).to_owned(); campos.len()]),
-            );
+            let mut dados: Vec<Vec<String>> = texto_dos_campos
+                .iter()
+                .map(|t| vec![(*t).to_owned(); campos.len()])
+                .collect();
+            // Um campo por vez, para chegar às mensagens de cada parâmetro.
+            for i in 0..campos.len() {
+                for texto in ["-3", "0", "0.5", "3", "1000", "1e−200", "1e9", "1e200"] {
+                    let mut um = padroes.clone();
+                    um[i] = texto.replace('.', &marca_decimal().to_string());
+                    dados.push(um);
+                }
+            }
+            dados.push(padroes);
             for valores in dados {
                 let entrada = Entrada {
                     tecla: tecla.id.to_owned(),
+                    opcao: opcao.to_owned(),
                     campos: campos.iter().map(|c| c.id.clone()).zip(valores).collect(),
                     ..Entrada::default()
                 };

@@ -1,4 +1,4 @@
-//! Passo a passo e histórico, ao lado da coluna.
+//! Gráfico, passo a passo e histórico, ao lado da coluna.
 
 use eframe::egui::{
     Align, Align2, Color32, Label, Layout, Rect, ScrollArea, Stroke, Ui, UiBuilder, pos2, vec2,
@@ -8,6 +8,7 @@ use nucleo::modo::Saida;
 use nucleo::idioma::frase;
 
 use crate::botao::{Botao, Grupo, Letra, Quadro, corta, escreve};
+use crate::grafico;
 use crate::tema::{self, Peso};
 use comum::estado::{Aba, Comando, Estado};
 
@@ -19,27 +20,25 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
         rect.y_range(),
         Stroke::new(tema::LINHA, c.linha),
     );
-    // A aba Gráfico entra na fase 2, junto com quem desenha `Saida::grafico`.
-    // Enquanto nenhum modo tem gráfico, ela não aparece.
     let abas = [
+        (Aba::Grafico, frase("Gráfico", "Graph")),
         (Aba::Passos, frase("Passo a passo", "Step by step")),
         (Aba::Historico, frase("Histórico", "History")),
     ];
+    let abas = &abas[usize::from(!estado.com_grafico())..];
+    let mede = |nome: &str| {
+        let job = tema::trabalho(ui.ctx(), nome, tema::T_FUNCAO, Peso::Medio, c.texto);
+        ui.painter().layout_job(job).size().x
+    };
+    // Num painel estreito, as abas e o espaço entre elas encolhem juntos.
+    let vaos = (abas.len() - 1) as f32 * tema::VAO_ABAS;
+    let ocupam = abas.iter().map(|(_, nome)| mede(nome)).sum::<f32>() + vaos;
+    let encolhe = ((rect.width() - 2.0 * tema::MARGEM_TEXTO) / ocupam).min(1.0);
     let mut x = rect.left() + tema::MARGEM_TEXTO;
-    for (indice, (aba, nome)) in abas.into_iter().enumerate() {
-        let acesa = estado.aba == aba;
+    for &(aba, nome) in abas {
+        let acesa = estado.aba() == aba;
         let cor = if acesa { c.texto } else { c.secundario };
-        let largura = ui
-            .painter()
-            .layout_job(tema::trabalho(
-                ui.ctx(),
-                nome,
-                tema::T_FUNCAO,
-                Peso::Medio,
-                cor,
-            ))
-            .size()
-            .x;
+        let largura = mede(nome) * encolhe;
         let area = Rect::from_min_size(
             pos2(x, rect.top() + tema::MARGEM),
             vec2(largura, tema::BOTAO_ICONE),
@@ -48,7 +47,8 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
             ui,
             &Botao {
                 grupo: Grupo::Abas,
-                indice,
+                // Fixo por aba: o foco não pula quando a do gráfico aparece.
+                indice: aba as usize,
                 rect: area,
                 nome,
                 comando: Comando::MostraAba(aba),
@@ -74,7 +74,7 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
             let barra = area.with_min_y(area.bottom() - tema::BARRA_ATIVA);
             ui.painter().rect_filled(barra, 0.0, c.destaque);
         }
-        x += largura + tema::VAO_ABAS;
+        x += largura + tema::VAO_ABAS * encolhe;
     }
 
     let dentro = Rect::from_min_max(
@@ -87,7 +87,7 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
     // Cada aba guarda a própria posição de rolagem.
     let mut filho = ui.new_child(
         UiBuilder::new()
-            .id_salt(("painel", estado.aba as u8))
+            .id_salt(("painel", estado.aba() as u8))
             .max_rect(dentro),
     );
     ScrollArea::vertical()
@@ -97,14 +97,16 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
                 ui.scroll_with_delta(vec2(0.0, -rolagem));
             }
             ui.set_max_width(dentro.width() - tema::MARGEM_TEXTO);
-            match estado.aba {
-                Aba::Passos => match estado.resultado() {
-                    Ok(saida) => passos(ui, q, saida),
-                    Err(e) => {
-                        texto(ui, &e.0, tema::T_FUNCAO, Peso::Normal, c.erro);
-                    }
-                },
-                Aba::Historico => historico(ui, q, estado),
+            match (estado.aba(), estado.resultado()) {
+                (Aba::Historico, _) => historico(ui, q, estado),
+                (_, Err(e)) => texto(ui, &e.0, tema::T_FUNCAO, Peso::Normal, c.erro),
+                (Aba::Grafico, Ok(saida)) => {
+                    grafico::mostra(ui, q, saida, dentro.height());
+                    ui.add_space(tema::VAO_GRAFICO);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    fatos(ui, q, saida);
+                }
+                (Aba::Passos, Ok(saida)) => passos(ui, q, saida),
             }
             ui.add_space(tema::MARGEM_TEXTO);
         });
@@ -141,6 +143,10 @@ fn passos(ui: &mut Ui, q: &Quadro, saida: &Saida) {
     if !saida.passos.is_empty() && !saida.fatos.is_empty() {
         ui.add_space(tema::VAO_FATOS);
     }
+    fatos(ui, q, saida);
+}
+
+fn fatos(ui: &mut Ui, q: &Quadro, saida: &Saida) {
     for (nome, valor) in &saida.fatos {
         fato(ui, q, nome, valor);
         ui.add_space(tema::VAO_FATOS);

@@ -2,3 +2,4 @@
 
 pub mod contagem;
 pub mod expressao;
+pub mod probabilidade;

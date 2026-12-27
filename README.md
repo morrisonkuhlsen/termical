@@ -7,7 +7,7 @@
 <p align="center">
   A probability and statistics calculator that lives in your terminal. Exact fractions instead of
   floating-point dust, real tail probabilities instead of zeros, and every answer explained step by step.
-  Pure Rust, one binary under 1 MB.
+  Pure Rust, one binary of about 1 MB.
 </p>
 
 <p align="center">
@@ -106,6 +106,9 @@ Your language is missing? [Help translate it](docs/TRANSLATING.md): no Rust need
 ## What it does
 
 - **Shows its work.** Every result comes with the steps to redo it by hand.
+- **Knows 15 distributions.** Normal, t, χ², F, uniform, exponential, gamma, beta, log-normal, Weibull, binomial,
+  Poisson, geometric, negative binomial and hypergeometric: `P(X ≤ a)`, `<`, `≥`, `>`, from a to b, and quantiles,
+  with the region shaded in a plot. Each tail is computed directly, so a tiny one is not rounded to zero.
 - **Counts exactly.** Factorials, whole or down to a number (`60·59·…·55`), arrangements, combinations with and without repetition, circular
   permutations, derangements, multinomials, Stirling and Catalan numbers, with `n` up to 1000
   (200 for Stirling). 1000! does not overflow.
@@ -139,9 +142,10 @@ Your language is missing? [Help translate it](docs/TRANSLATING.md): no Rust need
 | `↓`, arrows, `Enter` | pick a function |
 | `F2` | switch mode |
 | `F3` | light or dark |
-| `F4` | steps or history |
+| `F4` | plot, steps or history |
 | `F5` · `F6` · `F7` | ± · store in memory · recall memory |
 | `F8` | copy the result; press again to copy it with the expression |
+| `F9` · `F10` | in Probability: the complement · from a probability back to x |
 | `Delete` · `Backspace` | clear the field · delete |
 | `Ctrl+Q` | quit |
 
@@ -162,7 +166,7 @@ Found a wrong digit? Please [open an issue](https://github.com/morrisonkuhlsen/t
 ## Roadmap
 
 - [x] Counting and expressions, in the terminal and in a window
-- [ ] 15 probability distributions with quantiles and plots
+- [x] 15 probability distributions with quantiles and plots
 - [ ] Events, Bayes and random variables
 - [ ] Descriptive statistics and regression
 - [ ] Confidence intervals and hypothesis tests

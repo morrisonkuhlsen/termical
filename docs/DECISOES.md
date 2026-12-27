@@ -33,6 +33,19 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. CR(0;0) = 1 e CR(0;k) = 0 para k > 0; permutação circular pede n ≥ 1.
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
+- Fase 2. Em Probabilidade, `1−P` e `P→x` ficam no lugar de MS e MR, como na tela aprovada. No terminal, F6 e F7 continuam sendo a memória, e F9 e F10 são as duas teclas novas: F8 já copia.
+- Fase 2. O evento e o quantil são uma opção do modo (`Acao::Opcao`, `Modo::troca`), e não outra tecla escolhida: a interface acende as duas sem saber qual é o modo.
+- Fase 2. Cada distribuição guarda os próprios campos. O quantil tem dois, P(X ≤ x) = 0,95 e P(X > x) = 0,05, e `1−P` leva 1 − p de um para o outro: o x não muda. Se 1 − p não cabe num `f64`, como com p = 1e−20, a tecla fica apagada.
+- Fase 2. x − μ, 1 − p, máx. − mín. e a largura de a…b são calculados com os decimais digitados. Em `f64`, P(1 ≤ X ≤ 1,000000001) erraria já no 8º algarismo.
+- Fase 2. Probabilidade possível, mas menor que 1e−307, aparece como `< 1e−307` e não vai para MS nem Ans. Zero só aparece quando é exato.
+- Fase 2. p = 0 e p = 1 valem na binomial; na geométrica e na binomial negativa, só p = 1, porque com p = 0 o sucesso nunca chega.
+- Fase 2. Média da F com ν₂ ≤ 2 é "infinita" e o desvio "não existe"; desvio da t com 1 < ν ≤ 2 e da F com 2 < ν₂ ≤ 4 é "infinito".
+- Fase 2. O quantil discreto tem folga de 64 ulp, como o R, para que p igual a uma acumulada devolva aquele k. Se p tem mais de 12 casas, é tomado por resultado de conta e a folga aumenta.
+- Fase 2. Copiar do visor uma acumulada e pedir o quantil pode dar o k seguinte: na Bin(20; 0,5), 0,411901474 foi arredondado para cima de P(X ≤ 9), e o menor k que atende é mesmo 10. O ESPEC manda, e o passo mostra os algarismos que explicam.
+- Fase 2. Na cópia da conta a lei vem antes, `X ~ N(0; 1): P(X > 1,96) = 0,025`: no fim, a lei pareceria igual ao resultado.
+- Fase 2. Restaurar uma conta do histórico só mexe nos campos dela, não nos das outras distribuições.
+- Fase 2. Os limites dos parâmetros estão no topo de `distribuicoes.rs`: são a faixa em que a precisão foi medida.
+- Fase 2. No gráfico, a cauda longa é cortada e a densidade infinita para na altura que tem a 1% da largura. Acima de 120 valores, aparece um k a cada tantos, com a altura certa.
 - "Rust puro" quer dizer: `nucleo` sem nenhuma dependência; `app` só com `eframe`. Uma crate nova no `app` precisa do sim do Dante.
 - Gráficos desenhados com o pintor do `egui`, sem `egui_plot`: são quatro formas simples e uma dependência a menos.
 - Os argumentos do harness são `f64`, no mesmo formato para todos os modos, para o teste não depender da interface.

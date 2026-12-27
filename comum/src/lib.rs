@@ -1,6 +1,11 @@
-//! O que a janela e o terminal têm em comum: o estado da calculadora e as cores.
+//! O que a janela e o terminal têm em comum: o estado da calculadora, o
+//! eixo do gráfico e as cores.
 //! Não desenha nada e não conhece biblioteca de interface.
 
+pub mod eixo;
 pub mod estado;
 pub mod idioma;
 pub mod paleta;
+
+#[cfg(test)]
+mod testes;

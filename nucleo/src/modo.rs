@@ -12,6 +12,9 @@ pub enum Acao {
     Escolhe,
     /// Escreve este texto no campo ativo. Apagar logo depois tira o texto inteiro.
     Insere(&'static str),
+    /// Muda a opção da conta, como o evento em P(X > a), sem trocar a tecla
+    /// escolhida. Quem decide a opção nova é [`Modo::troca`].
+    Opcao,
 }
 
 /// Tecla de função de um modo.
@@ -48,6 +51,8 @@ pub struct Campo {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Entrada {
     pub tecla: String,
+    /// Opção da conta, nos modos que têm uma. Vazia vale a inicial.
+    pub opcao: String,
     /// Pares (id do campo, texto digitado).
     pub campos: Vec<(String, String)>,
     /// Texto da lista, nos modos que têm lista.
@@ -74,18 +79,33 @@ pub enum Resultado {
 }
 
 /// Descrição do gráfico em coordenadas dos dados. Quem desenha é a interface.
+///
+/// Todo ponto é finito e nenhuma altura é negativa. `destaque` é a região do
+/// evento, e vem vazio quando ela cai fora da faixa mostrada ou não tem valores.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Grafico {
+    /// Linha que liga `pontos`, de x que nunca diminui; dois pontos com o mesmo x
+    /// são um degrau vertical. A faixa mostrada vai do primeiro ao último ponto.
+    ///
+    /// `destaque` é o trecho da mesma curva a pintar até y = 0. Começa e acaba
+    /// exatamente nas bordas do evento, ou da faixa, e ali os lados descem na
+    /// vertical. Densidade que cresce sem limite já vem cortada numa altura
+    /// legível, a mesma nos dois.
     Curva {
         pontos: Vec<(f64, f64)>,
         destaque: Vec<(f64, f64)>,
     },
+    /// Pares (k, altura), cada lista com k crescente. `barras` são as de fora do
+    /// evento e `destaque` as de dentro: nenhuma está nas duas, e o gráfico é a
+    /// união. A distância entre vizinhas é a mesma em todo o gráfico, e passa de 1
+    /// quando há valores demais: aí aparece um k a cada tantos, com a altura dele.
     Barras {
         barras: Vec<(f64, f64)>,
         destaque: Vec<(f64, f64)>,
     },
     Dispersao {
         pontos: Vec<(f64, f64)>,
+        /// (inclinação, intercepto).
         reta: Option<(f64, f64)>,
     },
 }
@@ -124,8 +144,39 @@ pub trait Modo {
     fn titulo(&self) -> &'static str;
     fn resumo(&self) -> &'static str;
     fn teclas(&self) -> &'static [Tecla];
-    /// Campos dependem da tecla escolhida.
-    fn campos(&self, tecla: &str) -> Vec<Campo>;
+    /// Campos dependem da tecla escolhida e da opção. Opção vazia vale a inicial.
+    fn campos(&self, tecla: &str, opcao: &str) -> Vec<Campo>;
+    /// Campo que recebe o foco ao escolher a tecla ou a opção.
+    fn campo_inicial(&self, _tecla: &str, _opcao: &str) -> usize {
+        0
+    }
+    /// Opção com que o modo abre.
+    fn opcao_inicial(&self) -> &'static str {
+        ""
+    }
+    /// Até duas teclas de [`Acao::Opcao`] que tomam o lugar de MS e MR no teclado.
+    fn extras(&self) -> &'static [Tecla] {
+        &[]
+    }
+    /// Opção depois de apertar uma tecla de [`Acao::Opcao`]. `None` deixa a tecla
+    /// apagada.
+    fn troca(&self, _tecla: &str, _opcao: &str) -> Option<&'static str> {
+        None
+    }
+    /// Campos (id, valor) que a troca muda, para a conta nova continuar a que está
+    /// na tela. `None` deixa a tecla apagada: o valor não sobrevive à troca.
+    fn leva(&self, _tecla: &str, _entrada: &Entrada) -> Option<Vec<(String, String)>> {
+        Some(Vec::new())
+    }
+    /// A tecla de [`Acao::Opcao`] está acesa com esta opção.
+    fn acende(&self, _tecla: &str, _opcao: &str) -> bool {
+        false
+    }
+    /// A conta com o resultado, numa linha só, para copiar. `linha` é a de
+    /// [`Saida`].
+    fn conta_copiada(&self, linha: &str, resultado: &str) -> String {
+        format!("{} = {resultado}", linha.trim_end_matches([' ', '=']))
+    }
     /// # Errors
     /// Devolve [`Erro`] quando a entrada não permite o cálculo.
     fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro>;
@@ -135,6 +186,7 @@ pub trait Modo {
 #[must_use]
 pub fn modos() -> Vec<Box<dyn Modo>> {
     vec![
+        Box::new(crate::modos::probabilidade::Probabilidade),
         Box::new(crate::modos::contagem::Contagem),
         Box::new(crate::modos::expressao::Expressao),
     ]
@@ -150,7 +202,7 @@ mod testes {
     fn modos_abrem_com_os_padroes() {
         let modos = modos();
         let titulos: Vec<_> = modos.iter().map(|m| m.titulo()).collect();
-        assert_eq!(titulos, ["Contagem", "Expressão"]);
+        assert_eq!(titulos, ["Probabilidade", "Contagem", "Expressão"]);
         assert_eq!(
             modos.iter().map(|m| m.id()).collect::<HashSet<_>>().len(),
             modos.len()
@@ -159,7 +211,10 @@ mod testes {
             let ids: HashSet<_> = modo.teclas().iter().map(|t| t.id).collect();
             assert_eq!(ids.len(), modo.teclas().len(), "{}", modo.id());
             for tecla in modo.teclas() {
-                let campos = modo.campos(tecla.id);
+                if tecla.acao == Acao::Opcao {
+                    continue;
+                }
+                let campos = modo.campos(tecla.id, "");
                 let entrada = Entrada {
                     tecla: tecla.id.to_owned(),
                     campos: campos.into_iter().map(|c| (c.id, c.padrao)).collect(),

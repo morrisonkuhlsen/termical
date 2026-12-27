@@ -211,7 +211,7 @@ fn funcoes(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
                 comando,
                 fundo: c.fundo,
                 ligado,
-                marcado: matches!(tecla.acao, Acao::Escolhe).then_some(acesa),
+                marcado: (!matches!(tecla.acao, Acao::Insere(_))).then_some(acesa),
                 dica: true,
             },
         );
@@ -228,13 +228,18 @@ fn funcoes(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
             },
         );
         if acesa {
-            let traco = Rect::from_center_size(
-                pos2(rect.center().x, rect.bottom() - tema::MARGEM),
-                vec2(tema::TRACO_FUNCAO, tema::BARRA_ATIVA),
-            );
-            ui.painter().rect_filled(traco, 0.0, c.destaque);
+            traco(ui, rect, c.destaque);
         }
     }
+}
+
+/// Marca da tecla acesa.
+fn traco(ui: &Ui, rect: Rect, cor: Color32) {
+    let traco = Rect::from_center_size(
+        pos2(rect.center().x, rect.bottom() - tema::MARGEM),
+        vec2(tema::TRACO_FUNCAO, tema::BARRA_ATIVA),
+    );
+    ui.painter().rect_filled(traco, 0.0, cor);
 }
 
 #[derive(Clone, Copy)]
@@ -317,12 +322,28 @@ fn teclado(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
         ),
     ];
     for (i, (rotulo, nome, comando, cara)) in teclas.into_iter().enumerate() {
+        let extra = match comando {
+            Comando::GuardaMemoria => Some(0),
+            Comando::UsaMemoria => Some(1),
+            _ => None,
+        };
+        let extra = extra.and_then(|n| Some((n, estado.modo().extras().get(n)?)));
+        let (rotulo, nome, comando) = extra.map_or((rotulo, nome, comando), |(n, tecla)| {
+            (tecla.rotulo, tecla.nome, Comando::Extra(n))
+        });
+        let marcado = extra.map(|(_, tecla)| estado.acesa(tecla));
         let ligado = estado.disponivel(comando);
         let (fundo, cor, tamanho, peso, ocupa): (Color32, Color32, f32, Peso, usize) = match cara {
             Numero => (c.fundo, c.texto, tema::T_NUMERO, Peso::Normal, 1),
             Edicao => (c.fundo, c.secundario, tema::T_EDICAO, Peso::Normal, 1),
             Comum => (c.fundo, c.secundario, tema::T_COMUM, Peso::Normal, 1),
             Igual => (c.destaque, c.sobre_destaque, tema::T_NUMERO, Peso::Forte, 2),
+        };
+        let acesa = marcado == Some(true);
+        let (cor, peso) = if acesa {
+            (c.destaque, Peso::Forte)
+        } else {
+            (cor, peso)
         };
         let rect = celula(
             area,
@@ -347,8 +368,8 @@ fn teclado(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
                 comando,
                 fundo,
                 ligado,
-                marcado: None,
-                dica: false,
+                marcado,
+                dica: extra.is_some(),
             },
         );
         escreve(
@@ -363,5 +384,8 @@ fn teclado(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
                 cor: q.cor(cor, ligado),
             },
         );
+        if acesa {
+            traco(ui, rect, c.destaque);
+        }
     }
 }

@@ -13,6 +13,8 @@ const LIMITE_HISTORICO: usize = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Aba {
+    /// Só existe quando a conta tem gráfico.
+    Grafico,
     Passos,
     Historico,
 }
@@ -31,6 +33,8 @@ pub enum Comando {
     Iguala,
     Campo(usize),
     Funcao(usize),
+    /// Tecla própria do modo, no lugar de MS ou MR.
+    Extra(usize),
     AlternaMenu,
     AlternaTema,
     AlternaPainel,
@@ -54,6 +58,7 @@ pub struct Guardado {
     pub resultado: String,
     modo: usize,
     tecla: &'static str,
+    opcao: &'static str,
     valores: HashMap<String, String>,
     ans: Option<f64>,
 }
@@ -62,6 +67,7 @@ pub struct Guardado {
 #[derive(Default)]
 struct Lembranca {
     tecla: &'static str,
+    opcao: &'static str,
     valores: HashMap<String, String>,
 }
 
@@ -82,11 +88,15 @@ pub struct Estado {
     /// Modo e entrada do resultado guardado: a conta só se refaz se mudarem.
     calculado: (usize, Entrada),
     resultado: Result<Saida, Erro>,
+    /// A última conta certa deste modo tinha gráfico. Com erro na tela a aba
+    /// continua lá, para não sumir e voltar a cada dígito.
+    com_grafico: bool,
+    modo_do_resultado: usize,
     /// O que foi copiado desde a última mudança.
     copiado: Option<Copia>,
     pub menu: bool,
     pub painel: bool,
-    pub aba: Aba,
+    aba: Aba,
     /// `None` segue o sistema.
     pub escuro: Option<bool>,
 }
@@ -102,17 +112,19 @@ impl Estado {
                     .iter()
                     .find(|t| t.acao == Acao::Escolhe)
                     .map_or("", |t| t.id),
+                opcao: m.opcao_inicial(),
                 valores: HashMap::new(),
             })
             .collect::<Vec<_>>();
-        let primeira = lembrancas.first()?.tecla;
-        let campos = modos.first()?.campos(primeira);
+        let (primeira, modo) = (lembrancas.first()?, modos.first()?);
+        let campos = modo.campos(primeira.tecla, primeira.opcao);
+        let ativo = modo.campo_inicial(primeira.tecla, primeira.opcao);
         let mut estado = Self {
             modos,
             lembrancas,
             atual: 0,
             campos,
-            ativo: 0,
+            ativo,
             fresco: true,
             memoria: None,
             ans: None,
@@ -120,14 +132,16 @@ impl Estado {
             historico: VecDeque::new(),
             calculado: (0, Entrada::default()),
             resultado: Err(Erro(String::new())),
+            com_grafico: false,
+            modo_do_resultado: 0,
             copiado: None,
             menu: false,
             painel: true,
-            aba: Aba::Passos,
+            aba: Aba::Grafico,
             escuro: None,
         };
         estado.calculado.1 = estado.monta_entrada();
-        estado.resultado = estado.modo().calcular(&estado.calculado.1);
+        estado.calcula();
         Some(estado)
     }
 
@@ -175,9 +189,34 @@ impl Estado {
         self.campos.get(self.ativo).map(|c| c.tipo)
     }
 
-    /// A tecla é a conta do modo neste momento.
+    /// A aba à vista. Sem gráfico para mostrar, é o passo a passo.
+    pub fn aba(&self) -> Aba {
+        if self.aba == Aba::Grafico && !self.com_grafico {
+            Aba::Passos
+        } else {
+            self.aba
+        }
+    }
+
+    pub fn com_grafico(&self) -> bool {
+        self.com_grafico
+    }
+
+    /// A tecla é a conta do modo neste momento, ou a opção dela.
     pub fn acesa(&self, tecla: &Tecla) -> bool {
-        tecla.acao == Acao::Escolhe && tecla.id == self.lembrancas[self.atual].tecla
+        let agora = &self.lembrancas[self.atual];
+        match tecla.acao {
+            Acao::Escolhe => tecla.id == agora.tecla,
+            Acao::Opcao => self.modo().acende(tecla.id, agora.opcao),
+            Acao::Insere(_) => false,
+        }
+    }
+
+    fn disponivel_na_opcao(&self, tecla: &Tecla) -> bool {
+        self.modo()
+            .troca(tecla.id, self.lembrancas[self.atual].opcao)
+            .is_some()
+            && self.modo().leva(tecla.id, &self.monta_entrada()).is_some()
     }
 
     /// O comando faz alguma coisa agora. Se não faz, a tecla fica apagada.
@@ -189,7 +228,13 @@ impl Estado {
             Comando::Funcao(i) => self.modo().teclas().get(i).is_some_and(|t| match t.acao {
                 Acao::Escolhe => true,
                 Acao::Insere(_) => self.tipo() == Some(TipoCampo::Texto),
+                Acao::Opcao => self.disponivel_na_opcao(t),
             }),
+            Comando::Extra(i) => self
+                .modo()
+                .extras()
+                .get(i)
+                .is_some_and(|t| self.disponivel_na_opcao(t)),
             Comando::Digita(_) | Comando::Apaga | Comando::Limpa | Comando::TrocaSinal => {
                 self.tipo().is_some()
             }
@@ -197,6 +242,7 @@ impl Estado {
             Comando::EscolheModo(i) => i < self.modos.len(),
             Comando::Restaura(i) => i < self.historico.len(),
             // Com erro na tela, `=` só serve se um Ans mais novo puder resolvê-lo.
+            Comando::MostraAba(Aba::Grafico) => self.com_grafico,
             Comando::Iguala => self.resultado.is_ok() || self.ans != self.ans_da_conta,
             Comando::AlternaMenu
             | Comando::AlternaTema
@@ -228,13 +274,14 @@ impl Estado {
                 self.fresco = true;
             }
             Comando::Funcao(i) => self.funcao(i),
+            Comando::Extra(i) => self.troca_opcao(self.modo().extras()[i].id),
             Comando::AlternaMenu => self.menu = !self.menu,
             Comando::AlternaTema => self.escuro = Some(!self.escuro.unwrap_or(false)),
             Comando::AlternaPainel => self.painel = !self.painel,
             Comando::EscolheModo(i) => {
                 self.menu = false;
                 self.atual = i;
-                self.aba = Aba::Passos;
+                self.aba = Aba::Grafico;
                 self.recomeca();
                 self.recalcula();
             }
@@ -250,8 +297,8 @@ impl Estado {
         let saida = self.resultado.as_ref().ok()?;
         let resultado = em_texto(&saida.resultado);
         let (copiado, texto) = if self.copiado == Some(Copia::Resultado) {
-            let linha = saida.linha.trim_end_matches([' ', '=']);
-            (Copia::Conta, format!("{linha} = {resultado}"))
+            let conta = self.modo().conta_copiada(&saida.linha, &resultado);
+            (Copia::Conta, conta)
         } else {
             (Copia::Resultado, resultado)
         };
@@ -424,12 +471,40 @@ impl Estado {
                 acao: Acao::Insere(texto),
                 ..
             } => self.insere(texto),
+            Tecla {
+                acao: Acao::Opcao,
+                id,
+                ..
+            } => self.troca_opcao(id),
             Tecla { id, .. } => {
                 self.lembrancas[self.atual].tecla = id;
-                self.aba = Aba::Passos;
+                self.sai_do_historico();
                 self.recomeca();
                 self.recalcula();
             }
+        }
+    }
+
+    fn troca_opcao(&mut self, tecla: &str) {
+        let agora = &self.lembrancas[self.atual];
+        let Some(nova) = self.modo().troca(tecla, agora.opcao) else {
+            return;
+        };
+        let Some(levados) = self.modo().leva(tecla, &self.monta_entrada()) else {
+            return;
+        };
+        self.lembrancas[self.atual].valores.extend(levados);
+        self.lembrancas[self.atual].opcao = nova;
+        self.sai_do_historico();
+        self.recomeca();
+        self.recalcula();
+    }
+
+    /// Mudar a conta com o histórico à vista mostra a conta nova; as outras abas
+    /// ficam onde estão.
+    fn sai_do_historico(&mut self) {
+        if self.aba == Aba::Historico {
+            self.aba = Aba::Grafico;
         }
     }
 
@@ -444,7 +519,11 @@ impl Estado {
             resultado: em_texto(&saida.resultado),
             modo: self.atual,
             tecla: lembranca.tecla,
-            valores: lembranca.valores.clone(),
+            opcao: lembranca.opcao,
+            // Só os campos desta conta: restaurar não mexe nos das outras teclas.
+            valores: (0..self.campos.len())
+                .map(|i| (self.campos[i].id.clone(), self.valor(i).to_owned()))
+                .collect(),
             ans: self.ans_da_conta,
         };
         self.historico
@@ -462,11 +541,11 @@ impl Estado {
         let h = self.historico[i].clone();
         self.menu = false;
         self.atual = h.modo;
-        self.lembrancas[h.modo] = Lembranca {
-            tecla: h.tecla,
-            valores: h.valores,
-        };
-        self.aba = Aba::Passos;
+        let lembranca = &mut self.lembrancas[h.modo];
+        lembranca.tecla = h.tecla;
+        lembranca.opcao = h.opcao;
+        lembranca.valores.extend(h.valores);
+        self.aba = Aba::Grafico;
         self.recomeca();
         self.ans_da_conta = h.ans;
         self.recalcula_se_mudou();
@@ -481,10 +560,11 @@ impl Estado {
         }
     }
 
-    /// Relê os campos e volta ao primeiro.
+    /// Relê os campos e volta ao inicial.
     fn recomeca(&mut self) {
-        self.campos = self.modo().campos(self.lembrancas[self.atual].tecla);
-        self.ativo = 0;
+        let Lembranca { tecla, opcao, .. } = self.lembrancas[self.atual];
+        self.campos = self.modo().campos(tecla, opcao);
+        self.ativo = self.modo().campo_inicial(tecla, opcao);
         self.fresco = true;
     }
 
@@ -496,14 +576,26 @@ impl Estado {
     fn recalcula_se_mudou(&mut self) {
         let pedido = (self.atual, self.monta_entrada());
         if pedido != self.calculado {
-            self.resultado = self.modo().calcular(&pedido.1);
             self.calculado = pedido;
+            self.calcula();
+        }
+    }
+
+    fn calcula(&mut self) {
+        let mudou_de_modo = self.modo_do_resultado != self.atual;
+        self.modo_do_resultado = self.atual;
+        self.resultado = self.modo().calcular(&self.calculado.1);
+        match &self.resultado {
+            Ok(saida) => self.com_grafico = saida.grafico.is_some(),
+            Err(_) if mudou_de_modo => self.com_grafico = false,
+            Err(_) => {}
         }
     }
 
     fn monta_entrada(&self) -> Entrada {
         Entrada {
             tecla: self.lembrancas[self.atual].tecla.to_owned(),
+            opcao: self.lembrancas[self.atual].opcao.to_owned(),
             campos: (0..self.campos.len())
                 .map(|i| (self.campos[i].id.clone(), self.valor(i).to_owned()))
                 .collect(),

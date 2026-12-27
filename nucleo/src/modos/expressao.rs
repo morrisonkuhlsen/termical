@@ -146,7 +146,7 @@ impl Modo for Expressao {
         frase(&TECLAS, &TECLAS_INGLES)
     }
 
-    fn campos(&self, _tecla: &str) -> Vec<Campo> {
+    fn campos(&self, _tecla: &str, _opcao: &str) -> Vec<Campo> {
         vec![Campo {
             id: CAMPO.to_owned(),
             rotulo: frase("expressão", "expression").to_owned(),

@@ -143,7 +143,7 @@ impl Modo for Contagem {
         frase(&TECLAS, &TECLAS_INGLES)
     }
 
-    fn campos(&self, tecla: &str) -> Vec<Campo> {
+    fn campos(&self, tecla: &str, _opcao: &str) -> Vec<Campo> {
         descricao(tecla)
             .iter()
             .map(|(id, rotulo, padrao)| Campo {
@@ -548,7 +548,7 @@ mod testes {
 
     fn calcular(tecla: &str, valores: &[&str]) -> Result<Saida, Erro> {
         let campos = Contagem
-            .campos(tecla)
+            .campos(tecla, "")
             .into_iter()
             .zip(valores)
             .map(|(campo, valor)| (campo.id, (*valor).to_owned()))
@@ -632,7 +632,7 @@ mod testes {
             ("sti", "15"),
             ("cat", "42"),
         ] {
-            let campos = Contagem.campos(tecla);
+            let campos = Contagem.campos(tecla, "");
             let padroes: Vec<&str> = campos.iter().map(|c| c.padrao.as_str()).collect();
             let saida = calcular(tecla, &padroes).unwrap();
             assert_eq!(visor(&saida).0, esperado, "{tecla}");

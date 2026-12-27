@@ -10,6 +10,8 @@ pub struct Paleta {
     pub destaque: u32,
     pub sobre_destaque: u32,
     pub erro: u32,
+    /// Barras do gráfico fora do evento.
+    pub barra: u32,
 }
 
 pub const CLARO: Paleta = Paleta {
@@ -22,6 +24,7 @@ pub const CLARO: Paleta = Paleta {
     destaque: 0xb84a00,
     sobre_destaque: 0xffffff,
     erro: 0xb00d2f,
+    barra: 0xacb0be,
 };
 
 pub const ESCURO: Paleta = Paleta {
@@ -34,4 +37,5 @@ pub const ESCURO: Paleta = Paleta {
     destaque: 0xfab387,
     sobre_destaque: 0x11111b,
     erro: 0xf38ba8,
+    barra: 0x585b70,
 };

@@ -1,6 +1,7 @@
 //! Núcleo de cálculo. Não conhece interface, arquivo nem rede.
 
 pub mod combinatoria;
+pub mod distribuicoes;
 pub mod especiais;
 pub mod expressao;
 pub mod formato;

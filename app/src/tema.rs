@@ -19,6 +19,8 @@ pub struct Cores {
     pub destaque: Color32,
     pub sobre_destaque: Color32,
     pub erro: Color32,
+    /// Barras fora do evento.
+    pub barra: Color32,
 }
 
 /// Cor escrita como no DESIGN: `0xrrggbb`.
@@ -38,6 +40,7 @@ const fn de_paleta(p: &Paleta) -> Cores {
         destaque: hex(p.destaque),
         sobre_destaque: hex(p.sobre_destaque),
         erro: hex(p.erro),
+        barra: hex(p.barra),
     }
 }
 
@@ -58,7 +61,7 @@ pub const COLUNA: f32 = 400.0;
 pub const PAINEL: f32 = 400.0;
 pub const ALTURA: f32 = 800.0;
 /// Numa janela que o sistema não deixa crescer, o painel aparece a partir daqui.
-pub const PAINEL_MINIMO: f32 = 240.0;
+pub const PAINEL_MINIMO: f32 = 280.0;
 pub const JANELA_MINIMA: [f32; 2] = [340.0, 560.0];
 
 pub const VAO: f32 = 4.0;
@@ -104,6 +107,22 @@ pub const VAO_FATOS: f32 = 12.0;
 pub const BOTAO_LIMPAR: f32 = 160.0;
 /// Passo de rolagem do painel com Page Up e Page Down.
 pub const ROLAGEM: f32 = 300.0;
+
+/// Altura do gráfico, sem as marcas, e a parte de um painel baixo que ele toma.
+pub const GRAFICO: f32 = 280.0;
+pub const GRAFICO_MINIMO: f32 = 96.0;
+pub const PARTE_GRAFICO: f32 = 0.5;
+/// Faixa das marcas, embaixo do gráfico.
+pub const MARCAS: f32 = 32.0;
+pub const RISCO: f32 = 4.0;
+pub const VAO_MARCAS: f32 = 12.0;
+pub const VAO_GRAFICO: f32 = 16.0;
+pub const CURVA: f32 = 2.0;
+/// Quanto da distância entre duas barras a barra ocupa.
+pub const PARTE_BARRA: f32 = 0.8;
+pub const BARRA_MAXIMA: f32 = 48.0;
+/// Raio do ponto na dispersão.
+pub const PONTO: f32 = 3.0;
 
 pub const T_RESULTADO: f32 = 48.0;
 /// Abaixo deste tamanho o resultado quebra em linhas em vez de encolher mais.

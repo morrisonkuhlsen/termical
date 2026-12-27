@@ -2,6 +2,7 @@
 //! mora no `nucleo` e o que a calculadora lembra, em `comum::estado`.
 
 mod cores;
+mod grafico;
 mod imagem;
 mod tela;
 #[cfg(test)]
@@ -13,7 +14,7 @@ use comum::estado::{Aba, Comando, Estado};
 use comum::idioma::{self, Idioma};
 use comum::paleta::{CLARO, ESCURO};
 use imagem::Imagem;
-use nucleo::modo::Acao;
+use nucleo::modo::{Acao, Tecla};
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
@@ -93,6 +94,20 @@ impl Terminal {
             .filter(|(_, t)| !matches!(t.acao, Acao::Insere(texto) if digitavel(texto)))
             .map(|(i, _)| i)
             .collect()
+    }
+
+    /// Entre as acesas, a conta do modo vem antes da opção: posição em
+    /// `funcoes()`.
+    fn escolhida(&self) -> Option<usize> {
+        let teclas = self.estado.modo().teclas();
+        let funcoes = self.funcoes();
+        let acesa = |t: &Tecla| self.estado.acesa(t);
+        let conta = |i: &usize| teclas[*i].acao == Acao::Escolhe && acesa(&teclas[*i]);
+        let alguma = |i: &usize| acesa(&teclas[*i]);
+        let mut na_ordem = funcoes.iter();
+        na_ordem
+            .position(conta)
+            .or_else(|| funcoes.iter().position(alguma))
     }
 
     /// A do texto secundário, como na janela.
@@ -180,6 +195,8 @@ impl Terminal {
             KeyCode::F(5) => self.executa(Comando::TrocaSinal),
             KeyCode::F(6) => self.executa(Comando::GuardaMemoria),
             KeyCode::F(7) => self.executa(Comando::UsaMemoria),
+            KeyCode::F(8) => self.campo(Comando::Extra(0)),
+            KeyCode::F(9) => self.campo(Comando::Extra(1)),
             KeyCode::Tab => self.campo(Comando::ProximoCampo),
             KeyCode::BackTab => self.campo(Comando::CampoAnterior),
             KeyCode::Char('=') => self.campo(Comando::Iguala),
@@ -218,13 +235,8 @@ impl Terminal {
                 KeyCode::Left => self.executa(Comando::CampoAnterior),
                 KeyCode::Right => self.executa(Comando::ProximoCampo),
                 KeyCode::Enter => self.executa(Comando::Iguala),
-                KeyCode::Down => {
-                    let funcoes = self.funcoes();
-                    let teclas = self.estado.modo().teclas();
-                    let acesa = funcoes.iter().position(|i| self.estado.acesa(&teclas[*i]));
-                    if !funcoes.is_empty() {
-                        self.foco = Foco::Funcoes(acesa.unwrap_or(0));
-                    }
+                KeyCode::Down if !self.funcoes().is_empty() => {
+                    self.foco = Foco::Funcoes(self.escolhida().unwrap_or(0));
                 }
                 _ => {}
             },
@@ -270,18 +282,29 @@ impl Terminal {
         }
     }
 
-    /// F4: passo a passo, histórico e, se o painel tomou a tela, a calculadora.
+    /// A aba que o F4 abre depois desta. Sem gráfico, a volta é menor.
+    fn proxima_aba(&self) -> Aba {
+        match self.estado.aba() {
+            Aba::Grafico => Aba::Passos,
+            Aba::Passos => Aba::Historico,
+            Aba::Historico if self.estado.com_grafico() => Aba::Grafico,
+            Aba::Historico => Aba::Passos,
+        }
+    }
+
+    /// F4: gráfico, passo a passo, histórico e, se o painel tomou a tela, a
+    /// calculadora.
     fn troca_painel(&mut self) {
         let abrir = !self.painel_cabe && !self.painel_cheio;
         if abrir {
             self.painel_cheio = true;
-        } else if self.estado.aba == Aba::Passos {
-            self.executa(Comando::MostraAba(Aba::Historico));
         } else {
-            self.painel_cheio = false;
-            self.executa(Comando::MostraAba(Aba::Passos));
+            if self.estado.aba() == Aba::Historico {
+                self.painel_cheio = false;
+            }
+            self.executa(Comando::MostraAba(self.proxima_aba()));
         }
-        let ha = self.estado.aba == Aba::Historico && !self.estado.historico().is_empty();
+        let ha = self.estado.aba() == Aba::Historico && !self.estado.historico().is_empty();
         self.foco = if ha { Foco::Historico(0) } else { Foco::Campos };
     }
 }

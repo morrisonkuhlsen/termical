@@ -9,7 +9,7 @@ use eframe::egui::{
     Pos2, RawInput, Rect, Role, TouchPhase, Vec2, pos2, vec2,
 };
 use nucleo::modo::{
-    Acao, Campo, Entrada, Erro, Modo, Passo, Resultado, Saida, Tecla, TipoCampo, modos,
+    Acao, Campo, Entrada, Erro, Grafico, Modo, Passo, Resultado, Saida, Tecla, TipoCampo, modos,
 };
 
 use crate::Calculadora;
@@ -70,7 +70,7 @@ impl Modo for Falso {
     fn teclas(&self) -> &'static [Tecla] {
         &TECLAS
     }
-    fn campos(&self, tecla: &str) -> Vec<Campo> {
+    fn campos(&self, tecla: &str, _opcao: &str) -> Vec<Campo> {
         let (n, tipo) = match tecla {
             "texto" => (1, TipoCampo::Texto),
             "sete" => (7, TipoCampo::Numero),
@@ -119,10 +119,139 @@ impl Modo for Falso {
     }
 }
 
-struct Bancada {
-    ctx: Context,
-    app: Calculadora,
-    tamanho: Vec2,
+/// Modo com gráfico, opção e extras, um caso difícil de desenho por tecla.
+struct Grafica;
+
+const FORMAS: [Tecla; 13] = [
+    tecla("sino", Acao::Escolhe),
+    tecla("barras", Acao::Escolhe),
+    tecla("muitas", Acao::Escolhe),
+    tecla("vazio", Acao::Escolhe),
+    tecla("um", Acao::Escolhe),
+    tecla("uma", Acao::Escolhe),
+    tecla("zeros", Acao::Escolhe),
+    tecla("enorme", Acao::Escolhe),
+    tecla("infinito", Acao::Escolhe),
+    tecla("nuvem", Acao::Escolhe),
+    tecla("sem", Acao::Escolhe),
+    tecla("≤", Acao::Opcao),
+    tecla(">", Acao::Opcao),
+];
+const EXTRAS: [Tecla; 2] = [tecla("1−P", Acao::Opcao), tecla("P→x", Acao::Opcao)];
+
+/// Um morro qualquer: aqui só importa a forma.
+fn morro(de: i32, ate: i32, passo: f64) -> Vec<(f64, f64)> {
+    let ponto = |i: i32| {
+        let x = f64::from(i) * passo;
+        (x, 1.0 / (1.0 + x * x * x * x))
+    };
+    (de..=ate).map(ponto).collect()
+}
+
+fn forma(nome: &str, abaixo: bool) -> Option<Grafico> {
+    let curva = |pontos, destaque| Some(Grafico::Curva { pontos, destaque });
+    let barras = |barras, destaque| Some(Grafico::Barras { barras, destaque });
+    match nome {
+        "sino" if abaixo => curva(morro(-80, 80, 0.05), morro(-80, 20, 0.05)),
+        "sino" => curva(morro(-80, 80, 0.05), morro(20, 80, 0.05)),
+        "barras" => barras(morro(-6, 2, 1.0), morro(3, 6, 1.0)),
+        "muitas" => barras(morro(-60, 9, 1.0), morro(10, 60, 1.0)),
+        "vazio" => curva(vec![], vec![]),
+        "um" => curva(vec![(3.0, 0.5)], vec![(3.0, 0.5)]),
+        "uma" => barras(vec![], vec![(1_234_567.0, 1.0)]),
+        "zeros" => curva(vec![(0.0, 0.0), (1.0, 0.0)], vec![(0.0, 0.0), (0.0, 0.0)]),
+        "enorme" => curva(
+            vec![(-1e308, 1e-300), (0.0, 1e300), (1e308, 0.0)],
+            vec![(1e15, 1.0), (1e15 + 0.5, 1.0)],
+        ),
+        "infinito" => curva(
+            vec![
+                (f64::NAN, 1.0),
+                (0.0, f64::INFINITY),
+                (1.0, 2.0),
+                (2.0, 1.0),
+            ],
+            vec![(f64::NEG_INFINITY, 0.0), (1.0, 2.0)],
+        ),
+        "nuvem" => Some(Grafico::Dispersao {
+            pontos: vec![(1.0, -5.0), (2.0, 3.0), (3.5, 4.0)],
+            reta: Some((1.0, 2.0)),
+        }),
+        _ => None,
+    }
+}
+
+impl Modo for Grafica {
+    fn id(&self) -> &'static str {
+        "grafica"
+    }
+    fn titulo(&self) -> &'static str {
+        "Gráfica"
+    }
+    fn resumo(&self) -> &'static str {
+        "Só para teste"
+    }
+    fn teclas(&self) -> &'static [Tecla] {
+        &FORMAS
+    }
+    fn extras(&self) -> &'static [Tecla] {
+        &EXTRAS
+    }
+    fn opcao_inicial(&self) -> &'static str {
+        ">"
+    }
+    fn troca(&self, tecla: &str, opcao: &str) -> Option<&'static str> {
+        match (tecla, opcao) {
+            ("P→x", ">x") => Some(">"),
+            ("P→x", _) => Some(">x"),
+            ("1−P", ">x") => None,
+            ("≤", _) | ("1−P", ">") => Some("≤"),
+            _ => Some(">"),
+        }
+    }
+    fn acende(&self, tecla: &str, opcao: &str) -> bool {
+        match tecla {
+            "P→x" => opcao == ">x",
+            "1−P" => false,
+            _ => opcao.trim_end_matches('x') == tecla,
+        }
+    }
+    fn campos(&self, _tecla: &str, _opcao: &str) -> Vec<Campo> {
+        ["ν₁", "ν₂", "λ", "σ"]
+            .map(|rotulo| Campo {
+                id: rotulo.to_owned(),
+                rotulo: rotulo.to_owned(),
+                padrao: "1".to_owned(),
+                tipo: TipoCampo::Numero,
+            })
+            .to_vec()
+    }
+    fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro> {
+        if entrada.campos[0].1.is_empty() {
+            return Err(Erro(erro_comprido()));
+        }
+        Ok(Saida {
+            linha: format!("P(X {} 1), X ~ χ²(1)", entrada.opcao),
+            resultado: Resultado::Numero {
+                texto: "0,0249979".to_owned(),
+                valor: Some(0.024_997_9),
+            },
+            passos: vec![],
+            fatos: vec![
+                ("Complemento".into(), "0,9750021".into()),
+                ("Média E(X)".into(), "0".into()),
+                ("Desvio de X".into(), "1".into()),
+                ("Variância de X".into(), "1".into()),
+            ],
+            grafico: forma(&entrada.tecla, entrada.opcao == "≤"),
+        })
+    }
+}
+
+pub struct Bancada {
+    pub ctx: Context,
+    pub app: Calculadora,
+    pub tamanho: Vec2,
 }
 
 impl Bancada {
@@ -145,7 +274,22 @@ impl Bancada {
         Self::nova(vec![Box::new(Falso::default())])
     }
 
-    fn quadro(&mut self, events: Vec<Event>) -> FullOutput {
+    pub fn grafica(tecla: &str) -> Self {
+        let mut b = Self::nova(vec![Box::new(Grafica)]);
+        b.clica(tecla);
+        b
+    }
+
+    /// Abre com os modos de verdade, no de id `id`.
+    pub fn no_modo(id: &str) -> Self {
+        let mut b = Self::nova(modos());
+        let i = modos().iter().position(|m| m.id() == id).unwrap();
+        b.app.estado.executa(Comando::EscolheModo(i));
+        b.assenta();
+        b
+    }
+
+    pub fn quadro(&mut self, events: Vec<Event>) -> FullOutput {
         let mut entrada = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.tamanho)),
             events,
@@ -160,7 +304,7 @@ impl Bancada {
         self.quadro(events).drop_without_applying_deltas();
     }
 
-    fn assenta(&mut self) {
+    pub fn assenta(&mut self) {
         for _ in 0..3 {
             self.manda(vec![]);
         }
@@ -197,7 +341,7 @@ impl Bancada {
             .clone()
     }
 
-    fn clica(&mut self, nome: &str) {
+    pub fn clica(&mut self, nome: &str) {
         let pos = self.botao(nome).rect.center();
         self.manda(vec![Event::PointerMoved(pos)]);
         for pressed in [true, false] {
@@ -404,7 +548,7 @@ fn historico_guarda_doze_sem_repetir_e_restaura() {
     assert_eq!(e.historico()[11].linha, "campos: 13");
     funcao(&mut e, "matriz");
     e.executa(Comando::Restaura(11));
-    assert_eq!((e.valor(0), e.aba), ("13", Aba::Passos));
+    assert_eq!((e.valor(0), e.aba()), ("13", Aba::Passos));
     assert!(e.acesa(&TECLAS[0]));
     assert!(e.disponivel(Comando::Iguala));
     funcao(&mut e, "erro");
@@ -433,8 +577,7 @@ fn so_recalcula_quando_a_entrada_muda() {
 
 #[test]
 fn mega_sena_pelo_teclado() {
-    let mut b = Bancada::nova(modos());
-    assert_eq!(b.app.estado.modo().titulo(), "Contagem");
+    let mut b = Bancada::no_modo("cont");
     b.vai_ate(Grupo::Funcoes, "Combinação", Key::ArrowRight);
     b.aperta(Key::Enter);
     assert!(b.app.estado.historico().is_empty(), "Enter só escolheu");
@@ -452,7 +595,7 @@ fn mega_sena_pelo_teclado() {
 
 #[test]
 fn mega_sena_pelo_mouse() {
-    let mut b = Bancada::nova(modos());
+    let mut b = Bancada::no_modo("cont");
     for nome in [
         "Combinação",
         "6",
@@ -471,7 +614,7 @@ fn mega_sena_pelo_mouse() {
 
 #[test]
 fn expressao_e_memoria_entre_modos() {
-    let mut b = Bancada::nova(modos());
+    let mut b = Bancada::no_modo("cont");
     b.clica("Guardar o resultado na memória");
     let guardado = b.app.estado.memoria().unwrap();
     b.clica("Trocar de modo");
@@ -496,7 +639,7 @@ fn expressao_e_memoria_entre_modos() {
 
 #[test]
 fn mil_fatorial_nao_trava() {
-    let mut b = Bancada::nova(modos());
+    let mut b = Bancada::no_modo("cont");
     b.clica("Fatorial");
     let antes = std::time::Instant::now();
     b.escreve("1000");
@@ -617,6 +760,7 @@ fn setas_e_apagar_no_campo() {
 #[test]
 fn menu_pelo_teclado() {
     let mut b = Bancada::nova(modos());
+    let inicial = b.com_foco().comando;
     b.vai_ate(Grupo::Barra, "Trocar de modo", Key::ArrowLeft);
     b.aperta(Key::Enter);
     b.assenta();
@@ -626,7 +770,7 @@ fn menu_pelo_teclado() {
     b.aperta(Key::Escape);
     assert!(!b.app.estado.menu);
     b.assenta();
-    assert_eq!(b.com_foco().comando, Comando::Campo(0));
+    assert_eq!(b.com_foco().comando, inicial);
     assert_ne!(b.valor(), "9", "com o menu aberto não se digita");
     b.clica("Trocar de modo");
     b.aperta(Key::ArrowDown);
@@ -661,7 +805,7 @@ fn painel_fecha_e_pede_a_janela_estreita() {
 
 #[test]
 fn todo_botao_tem_nome_para_leitor_de_tela() {
-    let mut b = Bancada::nova(modos());
+    let mut b = Bancada::no_modo("cont");
     let saida = b.quadro(vec![]);
     let arvore = saida.platform_output.accesskit_update.clone().unwrap();
     saida.drop_without_applying_deltas();
@@ -836,7 +980,15 @@ fn sobrescrito_que_falta_vira_letra_menor() {
     assert!(job.sections[1].format.font_id.size < job.sections[0].format.font_id.size);
     assert_eq!(monta("A⁻¹").text, "A−1", "o expoente muda inteiro");
     assert_eq!(monta("A⁻¹").sections.len(), 2);
-    assert_eq!(monta("χ² ₁ ŷ ⌫ → Φ").sections.len(), 1, "a fonte tem");
+    for peso in [tema::Peso::Normal, tema::Peso::Medio, tema::Peso::Forte] {
+        let texto = "χ² ₁ ₂ ŷ ⌫ → Φ ≤ ≥ ν σ λ μ α β … −";
+        let job = tema::trabalho(&b.ctx, texto, 14.0, peso, cor);
+        assert_eq!(
+            (job.text.as_str(), job.sections.len()),
+            (texto, 1),
+            "a fonte tem"
+        );
+    }
     assert_eq!(monta("Aᵀ").text, "AT");
 }
 
@@ -893,4 +1045,306 @@ fn restaurar_devolve_o_ans_da_conta() {
     e.executa(Comando::Limpa);
     digita(&mut e, "Ans");
     assert_eq!(visor(&e), "5");
+}
+
+// --- Gráfico, opções e extras ---
+
+/// Malhas e retângulos cheios pintados nesta cor, dentro do painel.
+fn pintados(b: &mut Bancada, cor: eframe::egui::Color32) -> Vec<Rect> {
+    b.assenta();
+    let saida = b.quadro(vec![]);
+    let achados = saida.shapes.iter().filter_map(|f| match &f.shape {
+        Shape::Mesh(m) if m.vertices.first().is_some_and(|v| v.color == cor) => {
+            Some(m.calc_bounds())
+        }
+        Shape::Rect(r) if r.fill == cor => Some(r.rect),
+        _ => None,
+    });
+    let achados = achados.filter(|r| r.left() >= 400.0).collect();
+    saida.drop_without_applying_deltas();
+    achados
+}
+
+#[test]
+fn todo_grafico_desenha_e_cabe() {
+    for tamanho in [vec2(800.0, 800.0), vec2(680.0, 560.0), vec2(400.0, 800.0)] {
+        for t in FORMAS.iter().filter(|t| t.acao == Acao::Escolhe) {
+            let mut b = Bancada::nova(vec![Box::new(Grafica)]);
+            b.tamanho = tamanho;
+            b.assenta();
+            b.clica(t.nome);
+            let caso = format!("{} em {tamanho:?}", t.id);
+            confere_vazamento(&mut b, &caso);
+            let saida = b.quadro(vec![]);
+            for f in &saida.shapes {
+                let r = f.shape.visual_bounding_rect();
+                let finito = r.min.x.is_finite() && r.max.x.is_finite() && r.max.y.is_finite();
+                assert!(finito || !r.is_positive(), "{caso}: {:?}", f.shape);
+            }
+            saida.drop_without_applying_deltas();
+        }
+    }
+}
+
+#[test]
+fn regiao_do_evento_tem_o_lugar_e_a_area_certos() {
+    let mut b = Bancada::grafica("sino");
+    let cor = tema::CLARO.destaque;
+    let maior = |b: &mut Bancada| {
+        let todos = pintados(b, cor);
+        todos
+            .into_iter()
+            .max_by(|a, b| a.area().total_cmp(&b.area()))
+            .unwrap()
+    };
+    // x de −4 a 4 em 360 pontos: o evento x > 1 começa em 5/8 da largura.
+    let r = maior(&mut b);
+    assert!(
+        (r.left() - (420.0 + 360.0 * 5.0 / 8.0)).abs() < 1.0,
+        "{r:?}"
+    );
+    assert!((r.right() - 780.0).abs() < 1.0, "{r:?}");
+    b.clica("≤");
+    let r = maior(&mut b);
+    assert!((r.left() - 420.0).abs() < 1.0, "{r:?}");
+
+    // Côncava: a malha cobre a soma dos trapézios, e não o casco convexo.
+    let pontos = [(0.0, 0.0), (10.0, 9.0), (20.0, 10.0)].map(|(x, y)| pos2(x, y));
+    let malha = crate::grafico::sob_a_curva(&pontos, 10.0, cor);
+    let area: f32 = malha
+        .triangles()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| malha.vertices[i as usize].pos);
+            ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)).abs() / 2.0
+        })
+        .sum();
+    assert!((area - 60.0).abs() < 1e-3, "{area}");
+}
+
+#[test]
+fn barras_separam_o_evento_e_nao_se_encostam() {
+    for (tecla, fora, dentro) in [("barras", 9, 4), ("muitas", 70, 51)] {
+        let mut b = Bancada::grafica(tecla);
+        let cinzas = pintados(&mut b, tema::CLARO.barra);
+        assert_eq!(cinzas.len(), fora, "{tecla}");
+        let mut acesas = pintados(&mut b, tema::CLARO.destaque);
+        // O traço da aba acesa tem a mesma cor.
+        acesas.retain(|r| r.top() > 60.0);
+        assert_eq!(acesas.len(), dentro, "{tecla}");
+        let mut todas = [cinzas, acesas].concat();
+        todas.sort_by(|a, b| a.left().total_cmp(&b.left()));
+        assert!(todas.iter().all(|r| r.width() >= 1.0));
+        assert!(todas.windows(2).all(|p| p[0].right() < p[1].left()));
+        assert!(todas[0].left() >= 420.0 && todas[todas.len() - 1].right() <= 780.0);
+    }
+}
+
+#[test]
+fn marcas_do_eixo_sao_redondas() {
+    use comum::eixo::Eixo;
+    let marcas = |de: f64, ate: f64, inteiros| {
+        let eixo = Eixo::novo([de, ate].into_iter()).unwrap();
+        let textos = eixo.marcas(inteiros, |_| true).into_iter().map(|m| m.1);
+        textos.collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(marcas(-4.0, 4.0, false), "−4 −2 0 2 4");
+    assert_eq!(marcas(0.0, 1.0, false), "0 0,2 0,4 0,6 0,8 1");
+    assert_eq!(marcas(-0.5, 3.5, true), "0 1 2 3");
+    assert_eq!(marcas(4.5, 5.5, true), "5");
+    assert_eq!(marcas(-0.5, 120.5, true), "0 50 100");
+    assert_eq!(
+        marcas(1e6, 1e6 + 0.004, false),
+        "1000000 1000000,001 1000000,002 1000000,003 1000000,004"
+    );
+    assert_eq!(marcas(0.0, 4e9, false), "0 1e9 2e9 3e9 4e9");
+    for (de, ate) in [
+        (1e300, 1.1e300),
+        (-1e308, 1e308),
+        (1e16, 1e16 + 2.0),
+        (0.0, 5e-324),
+        (0.0, 1e-307),
+    ] {
+        let eixo = Eixo::novo([de, ate].into_iter()).unwrap();
+        for inteiros in [false, true] {
+            assert!(eixo.marcas(inteiros, |_| true).len() <= 20);
+            assert!(eixo.marcas(inteiros, |_| false).len() <= 1);
+        }
+        assert!((0.0..=1.0).contains(&eixo.fracao(de)));
+    }
+    assert!(Eixo::novo([].into_iter()).is_none());
+}
+
+#[test]
+fn aba_grafico_vem_primeiro_e_some_sem_grafico() {
+    let abas = |b: &Bancada| -> Vec<Comando> {
+        let botoes = b.app.botoes.iter().filter(|x| x.grupo == Grupo::Abas);
+        botoes.map(|x| x.comando).collect()
+    };
+    let mut b = Bancada::grafica("sino");
+    let todas = [Aba::Grafico, Aba::Passos, Aba::Historico].map(Comando::MostraAba);
+    assert_eq!(abas(&b), todas);
+    assert_eq!(b.app.estado.aba(), Aba::Grafico);
+    b.clica("sem");
+    assert_eq!(abas(&b), todas[1..]);
+    b.clica("sino");
+    // Com erro, a aba fica e mostra a mensagem no lugar do gráfico.
+    b.aperta(Key::Delete);
+    b.assenta();
+    assert_eq!(abas(&b), todas);
+    let saida = b.quadro(vec![]);
+    let no_painel = textos(&saida.shapes)
+        .into_iter()
+        .any(|(t, r, _)| r.left() > 400.0 && t.starts_with("A probabilidade da interseção"));
+    saida.drop_without_applying_deltas();
+    assert!(no_painel);
+}
+
+#[test]
+fn grafico_tem_nome_para_leitor_de_tela() {
+    let mut b = Bancada::grafica("sino");
+    let saida = b.quadro(vec![]);
+    let arvore = saida.platform_output.accesskit_update.clone().unwrap();
+    saida.drop_without_applying_deltas();
+    let imagens = arvore
+        .nodes
+        .iter()
+        .filter(|(_, no)| no.role() == Role::Image);
+    let nomes: Vec<_> = imagens.filter_map(|(_, no)| no.label()).collect();
+    assert!(nomes.contains(&"Gráfico: P(X > 1), X ~ χ²(1)"), "{nomes:?}");
+}
+
+#[test]
+fn opcao_e_extras_no_teclado_da_tela() {
+    let acesos = |b: &Bancada| -> Vec<String> {
+        let botoes = b.app.botoes.iter().filter(|x| x.marcado);
+        let teclas = botoes.filter(|x| matches!(x.grupo, Grupo::Funcoes | Grupo::Teclado));
+        teclas.map(|x| x.nome.clone()).collect()
+    };
+    let mut b = Bancada::grafica("sino");
+    assert_eq!(acesos(&b), ["sino", ">"], "a conta e a opção");
+    assert!(
+        b.app
+            .botoes
+            .iter()
+            .all(|x| x.comando != Comando::UsaMemoria)
+    );
+    b.clica("1−P");
+    assert_eq!(acesos(&b), ["sino", "≤"]);
+    b.vai_ate(Grupo::Teclado, "4", Key::ArrowDown);
+    b.vai_ate(Grupo::Teclado, "P→x", Key::ArrowRight);
+    b.aperta(Key::Enter);
+    b.assenta();
+    assert_eq!(acesos(&b), ["sino", ">", "P→x"]);
+    assert_eq!(b.com_foco().grupo, Grupo::Campos, "volta ao campo");
+    assert!(b.app.botoes.iter().all(|x| x.nome != "1−P"), "apagada");
+}
+
+/// Quatro linhas de função e quatro campos: o visor fica com o que precisa.
+#[test]
+fn vinte_teclas_nao_espremem_o_visor() {
+    let b = Bancada::grafica("sino");
+    let area = Rect::from_min_size(pos2(0.0, tema::BARRA), vec2(400.0, 800.0 - tema::BARRA));
+    let partes = crate::teclado::divide(&b.app.estado, area);
+    // O modo falso tem 13 teclas, três linhas; a quarta tira mais uma.
+    let visor = partes.visor.height() - tema::FUNCAO;
+    assert!(visor >= tema::VISOR_MINIMO, "{visor}");
+}
+
+/// Posição da tecla com este rótulo entre as extras ou as funções do modo.
+fn rotulada(teclas: &[Tecla], rotulo: &str) -> usize {
+    let achada = teclas.iter().position(|t| t.rotulo == rotulo);
+    achada.unwrap_or_else(|| panic!("sem tecla {rotulo}"))
+}
+
+#[test]
+fn probabilidade_do_visor_ao_historico() {
+    let mut b = Bancada::nova(modos());
+    let e = &mut b.app.estado;
+    let linha = |e: &Estado| e.resultado().as_ref().unwrap().linha.clone();
+    let abertura = "P(X > 1,96), X ~ N(0; 1)";
+    assert_eq!(e.modo().id(), "prob", "é o primeiro do menu");
+    assert_eq!(linha(e), abertura);
+    let visor = comum::estado::em_texto(&e.resultado().as_ref().unwrap().resultado);
+    // Q(1,96) = 0,0249978951482…, com os dez algarismos do visor.
+    assert_eq!(visor, "0,02499789515");
+    assert_eq!(e.aba(), Aba::Grafico);
+    e.executa(Comando::Iguala);
+
+    let (funcoes, extras) = (e.modo().teclas(), e.modo().extras());
+    let complemento = Comando::Extra(rotulada(extras, "1−P"));
+    let inverso = rotulada(extras, "P→x");
+    e.executa(complemento);
+    assert!(linha(e).starts_with("P(X ≤ 1,96)"), "{}", linha(e));
+    assert!(e.acesa(&funcoes[rotulada(funcoes, "≤")]));
+    e.executa(Comando::Extra(inverso));
+    assert!(e.acesa(&extras[inverso]));
+    e.executa(Comando::Extra(inverso));
+    assert!(!e.acesa(&extras[inverso]));
+    e.executa(Comando::Funcao(rotulada(funcoes, "a…b")));
+    assert!(!e.disponivel(complemento));
+    e.executa(Comando::Restaura(0));
+    assert_eq!(linha(e), abertura, "volta com a opção");
+}
+
+/// Parâmetros e a (ou p) no limite do que cabe digitar.
+const EXTREMOS: [(&str, &str); 16] = [
+    ("N", "-99999999999;1234567,8901;-99990000000"),
+    ("t", "0,1;99999999999"),
+    ("t", "1000000;-0,000000001"),
+    ("Q", "1000000;999999,99999"),
+    ("F", "0,1;0,1;0,0000000001"),
+    ("U", "-99999999999;999999999999;-12345678901"),
+    ("E", "0,0000000001;123456789012"),
+    ("G", "0,1;999999999999;0,0000000001"),
+    ("B", "0,1;0,1;0,9999999999"),
+    ("L", "-50;5;0,0000000001"),
+    ("W", "1000;999999999999;999000000000"),
+    ("Bin", "1000000;0,0000000001;0"),
+    ("P", "1000000;1000123"),
+    ("Geo", "0,000001;1234567"),
+    ("BN", "1000;0,9999999999;1000"),
+    ("H", "1000000;500000;500000;250000"),
+];
+
+/// Os campos do modo, na ordem, um a um pelo teclado.
+fn preenche(e: &mut Estado, tecla: &str, evento: &str, valores: &str) {
+    for id in [tecla, evento] {
+        let i = e.modo().teclas().iter().position(|t| t.id == id).unwrap();
+        e.executa(Comando::Funcao(i));
+    }
+    for (i, valor) in valores.split(';').enumerate() {
+        e.executa(Comando::Campo(i));
+        e.executa(Comando::Limpa);
+        digita(e, valor);
+    }
+}
+
+/// Todas as distribuições com números compridos: nada vaza, o gráfico fica no
+/// plano e o evento aparece quando há o que mostrar.
+#[test]
+fn probabilidade_com_numeros_extremos_cabe() {
+    let mut b = Bancada::nova(modos());
+    for (i, (tecla, valores)) in EXTREMOS.into_iter().enumerate() {
+        let evento = [">", "<="][i % 2];
+        preenche(&mut b.app.estado, tecla, evento, valores);
+        let caso = format!("{tecla} {evento} {valores}");
+        let resultado = b.app.estado.resultado();
+        assert!(resultado.is_ok(), "{caso}: {resultado:?}");
+        let ha_evento = match &resultado.as_ref().unwrap().grafico {
+            Some(Grafico::Curva { destaque, .. }) => destaque.len() > 1,
+            Some(Grafico::Barras { destaque, .. }) => destaque.iter().any(|p| p.1 > 0.0),
+            outro => panic!("{caso}: {outro:?}"),
+        };
+        confere_vazamento(&mut b, &caso);
+        let mut regiao = pintados(&mut b, tema::CLARO.destaque);
+        // O traço da aba acesa tem a mesma cor.
+        regiao.retain(|r| r.top() > 60.0);
+        assert_eq!(!regiao.is_empty(), ha_evento, "{caso}");
+        assert!(
+            regiao
+                .iter()
+                .all(|r| r.left() >= 419.0 && r.right() <= 781.0),
+            "{caso}: {regiao:?}"
+        );
+    }
 }

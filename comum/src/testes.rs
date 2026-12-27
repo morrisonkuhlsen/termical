@@ -1,0 +1,346 @@
+//! Sequências sorteadas de comandos sobre os modos de verdade, e o eixo com
+//! faixas extremas.
+
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use nucleo::formato::ler_numero;
+use nucleo::idioma::{Idioma, usar};
+use nucleo::modo::{Acao, Entrada, Resultado, TipoCampo, modos};
+
+use crate::eixo::{Eixo, finitos, menor_vao, topo};
+use crate::estado::{Aba, Comando, Estado, em_texto};
+
+/// Xorshift: o mesmo sorteio em toda execução.
+struct Sorteio(u64);
+
+impl Sorteio {
+    fn ate(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        ((self.0 >> 11) % n as u64) as usize
+    }
+}
+
+fn comando(s: &mut Sorteio) -> Comando {
+    match s.ate(40) {
+        0..=11 => {
+            let c = b"0123456789,.-(+e"[s.ate(16)];
+            Comando::Digita(char::from(c))
+        }
+        12 | 13 => Comando::Apaga,
+        14 => Comando::Limpa,
+        15 | 16 => Comando::TrocaSinal,
+        17 => Comando::CampoAnterior,
+        18 | 19 => Comando::ProximoCampo,
+        20 => Comando::GuardaMemoria,
+        21 | 22 => Comando::UsaMemoria,
+        23..=25 => Comando::Iguala,
+        26 => Comando::Campo(s.ate(6)),
+        27..=30 => Comando::Funcao(s.ate(24)),
+        31 | 32 => Comando::Extra(s.ate(4)),
+        33 => Comando::EscolheModo(s.ate(4)),
+        34 | 35 => Comando::MostraAba([Aba::Grafico, Aba::Passos, Aba::Historico][s.ate(3)]),
+        36 | 37 => Comando::Restaura(s.ate(14)),
+        38 => [
+            Comando::AlternaMenu,
+            Comando::AlternaTema,
+            Comando::AlternaPainel,
+        ][s.ate(3)],
+        _ if s.ate(20) == 0 => Comando::LimpaHistorico,
+        _ => Comando::ProximoCampo,
+    }
+}
+
+/// Tudo o que a tela mostra.
+fn retrato(e: &Estado) -> String {
+    let valores: Vec<&str> = (0..e.campos().len()).map(|i| e.valor(i)).collect();
+    let teclas = e.modo().teclas().iter().chain(e.modo().extras());
+    let acesas: Vec<&str> = teclas.filter(|t| e.acesa(t)).map(|t| t.id).collect();
+    format!(
+        "{} {} {valores:?} {acesas:?} {:?} {:?} {:?} {:?} {} {} {:?} {:?}",
+        e.atual(),
+        e.ativo(),
+        e.memoria(),
+        e.historico(),
+        e.resultado(),
+        e.aba(),
+        e.menu,
+        e.painel,
+        e.escuro,
+        e.com_grafico(),
+    )
+}
+
+/// A conta refeita do zero com o que está nos campos. `None` nos modos em que o
+/// Ans também conta.
+fn refeita(e: &Estado) -> Option<Entrada> {
+    if e.modo().id() != "prob" {
+        return None;
+    }
+    let acesa = |id: &str| {
+        let mut teclas = e.modo().teclas().iter().chain(e.modo().extras());
+        teclas.any(|t| t.id == id && e.acesa(t))
+    };
+    let tecla = e
+        .modo()
+        .teclas()
+        .iter()
+        .find(|t| t.acao == Acao::Escolhe && e.acesa(t))
+        .unwrap();
+    let evento = ["<=", "<", ">=", ">", "in"]
+        .into_iter()
+        .find(|id| acesa(id))
+        .unwrap();
+    let quantil = if acesa("quantil") { "q" } else { "" };
+    let campos = (0..e.campos().len()).map(|i| (e.campos()[i].id.clone(), e.valor(i).to_owned()));
+    Some(Entrada {
+        tecla: tecla.id.to_owned(),
+        opcao: format!("{quantil}{evento}"),
+        campos: campos.collect(),
+        ..Entrada::default()
+    })
+}
+
+fn sequencia(semente: u64, comandos: usize) {
+    let mut s = Sorteio(semente);
+    let mut e = Estado::novo(modos()).unwrap();
+    // O que cada item do histórico tem de devolver: (linha, valores, acesas).
+    let telas = |e: &Estado| {
+        let valores: Vec<String> = (0..e.campos().len())
+            .map(|i| e.valor(i).to_owned())
+            .collect();
+        let teclas = e.modo().teclas().iter().chain(e.modo().extras());
+        let acesas: Vec<&str> = teclas.filter(|t| e.acesa(t)).map(|t| t.id).collect();
+        (e.atual(), valores, acesas)
+    };
+    let mut guardadas = Vec::new();
+    for passo in 0..comandos {
+        let c = comando(&mut s);
+        let contexto = format!("semente {semente}, comando {passo}: {c:?}");
+        let podia = e.disponivel(c);
+        let antes = retrato(&e);
+        let memoria = e.memoria();
+        e.executa(c);
+        if !podia {
+            assert_eq!(retrato(&e), antes, "tecla apagada mudou algo, {contexto}");
+        }
+        assert!(
+            e.campos().is_empty() || e.ativo() < e.campos().len(),
+            "{contexto}"
+        );
+        match e.resultado() {
+            Ok(saida) => {
+                assert_eq!(e.com_grafico(), saida.grafico.is_some(), "{contexto}");
+            }
+            Err(erro) => assert!(!erro.0.is_empty(), "{contexto}"),
+        }
+        assert!(e.aba() != Aba::Grafico || e.com_grafico(), "{contexto}");
+        assert_eq!(
+            e.disponivel(Comando::MostraAba(Aba::Grafico)),
+            e.com_grafico()
+        );
+        if let Some(entrada) = refeita(&e) {
+            assert_eq!(e.modo().calcular(&entrada), *e.resultado(), "{contexto}");
+        }
+        match c {
+            Comando::Iguala if podia && e.resultado().is_ok() => {
+                let saida = e.resultado().as_ref().unwrap();
+                let novo = &e.historico()[0];
+                assert_eq!(novo.linha, saida.linha, "{contexto}");
+                assert_eq!(novo.resultado, em_texto(&saida.resultado), "{contexto}");
+                let chave = (novo.linha.clone(), novo.resultado.clone());
+                guardadas.retain(|(outra, _)| *outra != chave);
+                guardadas.push((chave, telas(&e)));
+            }
+            Comando::Restaura(i) if podia => {
+                let item = &e.historico()[i];
+                let chave = (item.linha.clone(), item.resultado.clone());
+                let (_, tela) = guardadas.iter().find(|(k, _)| *k == chave).unwrap();
+                assert_eq!(telas(&e), *tela, "{contexto}");
+                let saida = e.resultado().as_ref().unwrap();
+                assert_eq!(chave.0, saida.linha, "{contexto}");
+                assert_eq!(chave.1, em_texto(&saida.resultado), "{contexto}");
+            }
+            Comando::UsaMemoria if podia && e.campos()[e.ativo()].tipo == TipoCampo::Numero => {
+                let lido = ler_numero("x", e.valor(e.ativo())).unwrap();
+                assert_eq!(Some(lido), memoria, "{contexto}");
+            }
+            Comando::GuardaMemoria if podia => {
+                let Ok(saida) = e.resultado() else {
+                    panic!("guardou um erro, {contexto}");
+                };
+                let Resultado::Numero { valor, .. } = saida.resultado else {
+                    panic!("guardou o que não é número, {contexto}");
+                };
+                assert_eq!(e.memoria(), valor, "{contexto}");
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn comandos_sorteados_mantem_o_estado_coerente() {
+    for semente in 1..=60 {
+        usar(if semente % 4 == 0 {
+            Idioma::Ingles
+        } else {
+            Idioma::Portugues
+        });
+        sequencia(semente, 250);
+    }
+}
+
+/// Com erro na tela a aba do gráfico fica; numa conta sem gráfico, some.
+#[test]
+fn aba_do_grafico_some_e_volta() {
+    let mut e = Estado::novo(modos()).unwrap();
+    let modo = |id| modos().iter().position(|m| m.id() == id).unwrap();
+    assert_eq!((e.aba(), e.com_grafico()), (Aba::Grafico, true));
+    e.executa(Comando::Limpa);
+    assert!(e.resultado().is_err());
+    assert_eq!((e.aba(), e.com_grafico()), (Aba::Grafico, true));
+    e.executa(Comando::EscolheModo(modo("cont")));
+    assert_eq!((e.aba(), e.com_grafico()), (Aba::Passos, false));
+    // De volta a um modo com erro: ainda não há o que mostrar.
+    e.executa(Comando::EscolheModo(modo("prob")));
+    assert!(e.resultado().is_err());
+    assert_eq!((e.aba(), e.com_grafico()), (Aba::Passos, false));
+    e.executa(Comando::Digita('2'));
+    assert!(e.resultado().is_ok());
+    assert_eq!((e.aba(), e.com_grafico()), (Aba::Grafico, true));
+}
+
+/// Um inteiro enorme e um número com expoente, vindos de outros modos.
+#[test]
+fn memoria_de_outro_modo_num_campo_de_probabilidade() {
+    let mut e = Estado::novo(modos()).unwrap();
+    let modo = |id| modos().iter().position(|m| m.id() == id).unwrap();
+    for (conta, trecho) in [
+        ("2^70", "1,18059162071741e21"),
+        ("exp(−40)", "4,24835425529159e−18"),
+    ] {
+        e.executa(Comando::EscolheModo(modo("expr")));
+        e.executa(Comando::Limpa);
+        for c in conta.chars() {
+            e.digita(c);
+        }
+        e.executa(Comando::GuardaMemoria);
+        e.executa(Comando::EscolheModo(modo("prob")));
+        e.executa(Comando::UsaMemoria);
+        let linha = &e.resultado().as_ref().unwrap().linha;
+        assert!(linha.contains(trecho), "{conta}: {linha}");
+        assert_eq!(ler_numero("a", e.valor(e.ativo())).ok(), e.memoria());
+    }
+}
+
+/// Fim com vírgula, sinais repetidos e milhares de caracteres.
+#[test]
+fn digitacao_estranha_nao_quebra() {
+    for (texto, esperado) in [
+        ("5,", "5,"),
+        ("--5", "−5"),
+        ("5-3", "53"),
+        ("..5", "0,5"),
+        ("1,,2", "1,2"),
+        ("1\t2 3", "123"),
+        ("007", "7"),
+        ("-007", "−7"),
+        (" ", "1,96"),
+    ] {
+        let mut e = Estado::novo(modos()).unwrap();
+        for c in texto.chars() {
+            e.digita(c);
+        }
+        assert_eq!(e.valor(e.ativo()), esperado, "{texto:?}");
+        assert!(e.resultado().is_ok(), "{texto:?}");
+    }
+    let mut e = Estado::novo(modos()).unwrap();
+    for c in "9".repeat(5000).chars() {
+        e.digita(c);
+    }
+    assert_eq!(e.valor(e.ativo()), "9".repeat(12));
+    assert!(e.resultado().is_ok());
+}
+
+// -------------------------------------------------------------------- eixo
+
+#[test]
+fn eixo_com_faixas_extremas() {
+    for (de, ate) in [
+        (0.0, 0.0),
+        (1e300, 1e300),
+        (-1e300, 1e300),
+        (-f64::MAX, f64::MAX),
+        (0.0, 5e-324),
+        (0.0, 1e-300),
+        (1e100, 1.000_000_000_1e100),
+        (-1e-100, 1e-100),
+        (999_999.0, 1_000_001.0),
+        (1e15, 1e15 + 1.0),
+        (-0.0, 1.0),
+    ] {
+        for so_inteiros in [false, true] {
+            let contexto = format!("{de:e} a {ate:e}, inteiros {so_inteiros}");
+            let eixo = Eixo::novo([de, ate].into_iter()).unwrap();
+            for x in [de, f64::midpoint(de, ate), ate, f64::MAX, -f64::MAX] {
+                let f = eixo.fracao(x);
+                assert!((0.0..=1.0).contains(&f), "{contexto}: {x:e} em {f}");
+            }
+            assert!(eixo.fracao(de) <= eixo.fracao(ate), "{contexto}");
+            for cabem in [2, 5, 1000] {
+                let marcas = eixo.marcas(so_inteiros, |m| m.len() <= cabem);
+                assert!(marcas.len() <= cabem, "{contexto}: {marcas:?}");
+                for (x, texto) in &marcas {
+                    let lido = ler_numero("x", texto).unwrap();
+                    assert!((lido - x).abs() <= 1e-9 * x.abs(), "{contexto}: {marcas:?}");
+                    assert!(
+                        !so_inteiros || lido.fract() == 0.0,
+                        "{contexto}: {marcas:?}"
+                    );
+                }
+                assert!(
+                    marcas
+                        .windows(2)
+                        .all(|p| p[0].0 < p[1].0 && p[0].1 != p[1].1),
+                    "{contexto}: {marcas:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(Eixo::novo(std::iter::empty()), None);
+}
+
+#[test]
+fn apoio_do_grafico_com_nada_ou_um_ponto() {
+    let ruins = [(f64::NAN, 1.0), (1.0, f64::INFINITY), (2.0, 3.0)];
+    assert_eq!(finitos(&ruins), [(2.0, 3.0)]);
+    assert_eq!(topo([].iter()), 1.0);
+    assert_eq!(topo([(0.0, 0.0)].iter()), 1.0);
+    assert_eq!(menor_vao([].into_iter()), 1.0);
+    assert_eq!(menor_vao([7.0, 7.0].into_iter()), 1.0);
+    assert_eq!(menor_vao([9.0, 1.0, 5.0].into_iter()), 4.0);
+}
+
+/// Restaurar traz de volta os campos daquela conta, e só eles.
+#[test]
+fn restaurar_nao_apaga_os_campos_de_outra_tecla() {
+    let mut e = Estado::novo(modos()).unwrap();
+    let tecla = |e: &Estado, id: &str| {
+        let i = e.modo().teclas().iter().position(|t| t.id == id);
+        Comando::Funcao(i.unwrap())
+    };
+    let (normal, t) = (tecla(&e, "N"), tecla(&e, "t"));
+    e.executa(t);
+    e.executa(Comando::Iguala);
+    let antes = e.valor(e.ativo()).to_owned();
+    e.executa(Comando::Digita('7'));
+    e.executa(normal);
+    e.executa(Comando::Campo(0));
+    e.executa(Comando::Digita('8'));
+    e.executa(Comando::Restaura(0));
+    assert_eq!(e.valor(e.ativo()), antes);
+    e.executa(normal);
+    assert_eq!(e.valor(0), "8");
+}

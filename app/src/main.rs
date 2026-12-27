@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod botao;
+mod grafico;
 mod marca;
 mod menu;
 mod painel;
+#[cfg(test)]
+mod retrato;
 mod teclado;
 mod tema;
 #[cfg(test)]
@@ -209,6 +212,7 @@ impl Calculadora {
             comando,
             Comando::Campo(_)
                 | Comando::Funcao(_)
+                | Comando::Extra(_)
                 | Comando::EscolheModo(_)
                 | Comando::Restaura(_)
                 | Comando::LimpaHistorico

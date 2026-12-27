@@ -2,7 +2,9 @@
 
 use comum::estado::{Aba, Comando, Estado, em_texto};
 use comum::idioma::{self, Idioma};
-use nucleo::modo::modos;
+use nucleo::modo::{
+    Acao, Campo, Entrada, Erro, Grafico, Modo, Resultado, Saida, Tecla, TipoCampo, modos,
+};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -18,7 +20,16 @@ struct Tela {
 
 impl Tela {
     fn nova(colunas: u16, linhas: u16) -> Self {
-        let c = Terminal::novo(Estado::novo(modos()).unwrap(), true);
+        let mut tela = Self::com(modos(), colunas, linhas);
+        let modos = tela.c.estado.modos();
+        let cont = modos.iter().position(|m| m.id() == "cont").unwrap();
+        tela.c.executa(Comando::EscolheModo(cont));
+        tela.desenha();
+        tela
+    }
+
+    fn com(modos: Vec<Box<dyn Modo>>, colunas: u16, linhas: u16) -> Self {
+        let c = Terminal::novo(Estado::novo(modos).unwrap(), true);
         let t = ratatui::Terminal::new(TestBackend::new(colunas, linhas)).unwrap();
         let mut tela = Self { c, t };
         tela.desenha();
@@ -34,12 +45,12 @@ impl Tela {
         self.desenha();
     }
 
-    fn com(&mut self, code: KeyCode, m: KeyModifiers) {
+    fn tecla_com(&mut self, code: KeyCode, m: KeyModifiers) {
         self.evento(&Event::Key(KeyEvent::new(code, m)));
     }
 
     fn tecla(&mut self, code: KeyCode) {
-        self.com(code, KeyModifiers::NONE);
+        self.tecla_com(code, KeyModifiers::NONE);
     }
 
     fn digita(&mut self, texto: &str) {
@@ -134,7 +145,7 @@ fn combinacao_so_com_o_teclado() {
     t.exige("50.063.860");
     t.exige("Passo a passo");
     t.tecla(KeyCode::Enter);
-    assert_eq!(t.c.estado.aba, Aba::Historico);
+    assert_eq!(t.c.estado.aba(), Aba::Historico);
     assert_eq!(t.c.estado.historico().len(), 1);
 }
 
@@ -256,9 +267,9 @@ fn atalhos_de_sair_e_tema() {
     let antes = fundo(&t);
     t.tecla(KeyCode::F(3));
     assert_ne!(antes, fundo(&t));
-    t.com(KeyCode::Char('x'), KeyModifiers::CONTROL);
+    t.tecla_com(KeyCode::Char('x'), KeyModifiers::CONTROL);
     assert!(!t.c.sair);
-    t.com(KeyCode::Char('q'), KeyModifiers::CONTROL);
+    t.tecla_com(KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(t.c.sair);
 }
 
@@ -296,6 +307,8 @@ fn qualquer_tamanho_e_qualquer_tecla() {
         KeyCode::F(5),
         KeyCode::F(6),
         KeyCode::F(7),
+        KeyCode::F(8),
+        KeyCode::F(9),
         KeyCode::Char('7'),
         KeyCode::Char('0'),
         KeyCode::Char('('),
@@ -312,7 +325,7 @@ fn qualquer_tamanho_e_qualquer_tecla() {
     };
     for _ in 0..150 {
         let (colunas, linhas) = (1 + sorteia(130) as u16, 1 + sorteia(45) as u16);
-        let mut t = Tela::nova(colunas, linhas);
+        let mut t = Tela::com(modos(), colunas, linhas);
         for _ in 0..60 {
             t.tecla(teclas[sorteia(teclas.len())]);
             let (column, row) = (
@@ -423,4 +436,406 @@ fn argumentos_da_linha_de_comando() {
     for errado in [&["--lang"][..], &["--lang", "xx"], &["qualquer"]] {
         assert!(le(errado).unwrap_err().1);
     }
+}
+
+// --- Gráfico, opções e extras ---
+
+/// Modo com gráfico, opção e extras, um desenho por tecla.
+struct Grafica;
+
+const fn tecla(id: &'static str, acao: Acao) -> Tecla {
+    Tecla {
+        id,
+        rotulo: id,
+        nome: id,
+        acao,
+    }
+}
+
+/// Vinte teclas, como as de Probabilidade.
+const FORMAS: [Tecla; 20] = [
+    tecla("sino", Acao::Escolhe),
+    tecla("barras", Acao::Escolhe),
+    tecla("muitas", Acao::Escolhe),
+    tecla("vazio", Acao::Escolhe),
+    tecla("um", Acao::Escolhe),
+    tecla("uma", Acao::Escolhe),
+    tecla("zeros", Acao::Escolhe),
+    tecla("enorme", Acao::Escolhe),
+    tecla("nuvem", Acao::Escolhe),
+    tecla("sem", Acao::Escolhe),
+    tecla("d1", Acao::Escolhe),
+    tecla("d2", Acao::Escolhe),
+    tecla("d3", Acao::Escolhe),
+    tecla("d4", Acao::Escolhe),
+    tecla("d5", Acao::Escolhe),
+    tecla("≤", Acao::Opcao),
+    tecla("<", Acao::Opcao),
+    tecla("≥", Acao::Opcao),
+    tecla(">", Acao::Opcao),
+    tecla("a…b", Acao::Opcao),
+];
+const EXTRAS: [Tecla; 2] = [tecla("1−P", Acao::Opcao), tecla("P→x", Acao::Opcao)];
+
+/// Um morro qualquer: aqui só importa a forma.
+fn morro(de: i32, ate: i32, passo: f64) -> Vec<(f64, f64)> {
+    let ponto = |i: i32| {
+        let x = f64::from(i) * passo;
+        (x, 1.0 / (1.0 + x * x * x * x))
+    };
+    (de..=ate).map(ponto).collect()
+}
+
+fn forma(nome: &str) -> Option<Grafico> {
+    let curva = |pontos, destaque| Some(Grafico::Curva { pontos, destaque });
+    let barras = |barras, destaque| Some(Grafico::Barras { barras, destaque });
+    match nome {
+        "barras" => barras(morro(-6, 0, 1.0), morro(1, 6, 1.0)),
+        "muitas" => barras(morro(-60, 0, 1.0), morro(1, 60, 1.0)),
+        "vazio" => curva(vec![], vec![]),
+        "um" => curva(vec![(3.0, 0.5)], vec![(3.0, 0.5)]),
+        "uma" => barras(vec![], vec![(1_234_567.0, 1.0)]),
+        "zeros" => curva(vec![(0.0, 0.0), (1.0, 0.0)], vec![(0.0, 0.0), (0.0, 0.0)]),
+        "enorme" => curva(
+            vec![(-1e308, f64::NAN), (-1e308, 0.0), (1e308, 1e300)],
+            vec![(1e15, 1.0), (1e15 + 0.5, 1.0)],
+        ),
+        "nuvem" => Some(Grafico::Dispersao {
+            pontos: vec![(1.0, -5.0), (2.0, 3.0)],
+            reta: None,
+        }),
+        "sem" => None,
+        _ => curva(morro(-80, 80, 0.05), morro(20, 80, 0.05)),
+    }
+}
+
+impl Modo for Grafica {
+    fn id(&self) -> &'static str {
+        "grafica"
+    }
+    fn titulo(&self) -> &'static str {
+        "Gráfica"
+    }
+    fn resumo(&self) -> &'static str {
+        "Só para teste"
+    }
+    fn teclas(&self) -> &'static [Tecla] {
+        &FORMAS
+    }
+    fn extras(&self) -> &'static [Tecla] {
+        &EXTRAS
+    }
+    fn opcao_inicial(&self) -> &'static str {
+        ">"
+    }
+    fn troca(&self, tecla: &str, opcao: &str) -> Option<&'static str> {
+        match (tecla, opcao) {
+            ("P→x", ">x") => Some(">"),
+            ("P→x", _) => Some(">x"),
+            ("1−P", "≤") => Some(">"),
+            ("1−P", ">") => Some("≤"),
+            ("1−P", _) => None,
+            _ => FORMAS.iter().find(|t| t.id == tecla).map(|t| t.id),
+        }
+    }
+    fn acende(&self, tecla: &str, opcao: &str) -> bool {
+        match tecla {
+            "P→x" => opcao == ">x",
+            _ => opcao.trim_end_matches('x') == tecla,
+        }
+    }
+    fn campos(&self, _tecla: &str, _opcao: &str) -> Vec<Campo> {
+        ["α", "β", "a", "b"]
+            .map(|rotulo| Campo {
+                id: rotulo.to_owned(),
+                rotulo: rotulo.to_owned(),
+                padrao: "1".to_owned(),
+                tipo: TipoCampo::Numero,
+            })
+            .to_vec()
+    }
+    fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro> {
+        if entrada.campos[0].1.is_empty() {
+            return Err(Erro("Preencha α.".to_owned()));
+        }
+        Ok(Saida {
+            linha: format!("P(X {} 1)", entrada.opcao),
+            resultado: Resultado::Numero {
+                texto: "0,0249979".to_owned(),
+                valor: Some(0.024_997_9),
+            },
+            passos: vec![],
+            fatos: vec![
+                ("Complemento".into(), "0,9750021".into()),
+                ("Média E(X)".into(), "0".into()),
+            ],
+            grafico: forma(&entrada.tecla),
+        })
+    }
+}
+
+const TAMANHOS: [(u16, u16); 7] = [
+    (100, 30),
+    (80, 24),
+    (40, 40),
+    (34, 40),
+    (34, 14),
+    (220, 60),
+    (36, 24),
+];
+
+impl Tela {
+    fn grafica(tecla: &str, colunas: u16, linhas: u16) -> Self {
+        let mut t = Self::com(vec![Box::new(Grafica)], colunas, linhas);
+        let i = FORMAS.iter().position(|f| f.id == tecla).unwrap();
+        t.c.executa(Comando::Funcao(i));
+        t.desenha();
+        if !t.c.painel_cabe {
+            t.tecla(KeyCode::F(4));
+        }
+        t
+    }
+
+    /// Cores dos blocos do gráfico, sem repetir.
+    fn cores_dos_blocos(&self) -> Vec<ratatui::style::Color> {
+        let celulas = &self.t.backend().buffer().content;
+        let blocos = celulas.iter().filter(|c| "▁▂▃▄▅▆▇█".contains(c.symbol()));
+        let mut cores: Vec<_> = blocos.map(|c| c.fg).collect();
+        cores.sort_by_key(|c| format!("{c:?}"));
+        cores.dedup();
+        cores
+    }
+}
+
+#[test]
+fn grafico_em_colunas_em_qualquer_tamanho() {
+    for (colunas, linhas) in TAMANHOS {
+        for f in FORMAS.iter().filter(|f| f.acao == Acao::Escolhe) {
+            let mut t = Tela::grafica(f.id, colunas, linhas);
+            for _ in 0..10 {
+                t.tecla(KeyCode::PageDown);
+            }
+            t.exige("Complemento");
+        }
+        for f in ["sino", "barras", "muitas"] {
+            let t = Tela::grafica(f, colunas, linhas);
+            t.exige("Gráfico");
+            t.exige("Histórico");
+            t.exige("┴");
+            let cores = t.cores_dos_blocos();
+            assert_eq!(cores.len(), 2, "{f} em {colunas}×{linhas}: {cores:?}");
+        }
+    }
+    let t = Tela::grafica("sino", 100, 30);
+    let marcas = t.linhas().into_iter().find(|l| l.contains("−4 "));
+    let marcas = marcas.unwrap();
+    let marcas = marcas.rsplit('│').next().unwrap();
+    let marcas: Vec<_> = marcas.split_whitespace().collect();
+    assert_eq!(marcas, ["−4", "−2", "0", "2", "4"]);
+    assert!(Tela::grafica("uma", 100, 30).mostra("1234567"));
+    assert_eq!(Tela::grafica("zeros", 100, 30).cores_dos_blocos(), []);
+}
+
+/// A primeira metade fora do evento, a segunda dentro: as cores não se misturam.
+#[test]
+fn evento_fica_no_lado_certo() {
+    for f in ["sino", "barras", "muitas"] {
+        let t = Tela::grafica(f, 100, 30);
+        let c = crate::cores::cores(true, true);
+        let buf = t.t.backend().buffer();
+        let blocos = |cor| {
+            let celulas = buf.content.iter().enumerate();
+            let xs = celulas
+                .filter(|(_, x)| "▁▂▃▄▅▆▇█".contains(x.symbol()) && x.fg == cor)
+                .map(|(i, _)| i % usize::from(buf.area.width));
+            xs.collect::<Vec<_>>()
+        };
+        let (fora, dentro) = (blocos(c.barra), blocos(c.destaque));
+        assert!(fora.len() > 5 && dentro.len() > 5, "{f}");
+        let primeira = dentro.iter().min().unwrap();
+        // No sino, o que fica à esquerda de x = 1.
+        assert!(fora.iter().any(|x| x < primeira), "{f}");
+        assert!(
+            dentro
+                .iter()
+                .all(|x| fora.iter().filter(|y| *y == x).count() == 0)
+        );
+    }
+}
+
+#[test]
+fn f4_passa_pelo_grafico() {
+    let mut t = Tela::grafica("sino", 110, 30);
+    for (aba, dica) in [
+        (Aba::Grafico, "F4 passos"),
+        (Aba::Passos, "F4 histórico"),
+        (Aba::Historico, "F4 gráfico"),
+        (Aba::Grafico, "F4 passos"),
+    ] {
+        assert_eq!(t.c.estado.aba(), aba);
+        t.exige(dica);
+        t.tecla(KeyCode::F(4));
+    }
+    let mut t = Tela::grafica("sem", 110, 30);
+    assert!(!t.mostra("Gráfico"));
+    t.exige("F4 histórico");
+    t.tecla(KeyCode::F(4));
+    t.exige("F4 passos");
+
+    // Sem lugar para o painel, a volta passa pela calculadora.
+    let mut t = Tela::grafica("sino", 60, 15);
+    assert!(t.c.painel_cheio);
+    t.exige("F4 passos");
+    t.tecla(KeyCode::F(4));
+    t.tecla(KeyCode::F(4));
+    t.exige("F4 calculadora");
+    t.tecla(KeyCode::F(4));
+    assert!(!t.c.painel_cheio);
+    t.exige("F4 painel");
+}
+
+#[test]
+fn erro_toma_o_lugar_do_grafico() {
+    let mut t = Tela::grafica("sino", 100, 30);
+    t.tecla(KeyCode::Delete);
+    assert_eq!(t.c.estado.aba(), Aba::Grafico);
+    t.exige("Gráfico");
+    assert!(t.cores_dos_blocos().is_empty());
+    let avisos = t.linhas().concat().matches("Preencha α.").count();
+    assert_eq!(avisos, 2, "no visor e no painel");
+}
+
+#[test]
+fn opcao_e_extras_pelo_teclado_e_pelo_mouse() {
+    let destaque = crate::cores::cores(true, true).destaque;
+    let acesa = |t: &Tela, rotulo: &str| {
+        let i = FORMAS.iter().position(|f| f.id == rotulo);
+        let comando = i.map_or(Comando::Extra(1), Comando::Funcao);
+        let alvo = Alvo::Comando(comando);
+        let (onde, _) = t.c.alvos.iter().find(|(_, a)| *a == alvo).unwrap();
+        let buf = t.t.backend().buffer();
+        (onde.x..onde.right()).any(|x| buf[(x, onde.y)].fg == destaque)
+    };
+    let mut t = Tela::grafica("sino", 110, 32);
+    assert!(acesa(&t, "sino") && acesa(&t, ">") && !acesa(&t, "≤"));
+    for memoria in [Comando::GuardaMemoria, Comando::UsaMemoria] {
+        let alvo = Alvo::Comando(memoria);
+        assert!(t.c.alvos.iter().all(|(_, a)| *a != alvo));
+    }
+    t.exige("F8 1−P");
+    t.tecla(KeyCode::F(8));
+    assert!(acesa(&t, "sino") && acesa(&t, "≤") && !acesa(&t, ">"));
+    assert!(!acesa(&t, "P→x"));
+    t.clica("P→x");
+    assert!(acesa(&t, "P→x"));
+    t.tecla(KeyCode::F(9));
+    assert!(!acesa(&t, "P→x"));
+    // F6 e F7 seguem com a memória.
+    t.tecla(KeyCode::F(6));
+    assert_eq!(t.c.estado.memoria(), Some(0.024_997_9));
+    escolhe(&mut t, "a…b");
+    t.exige("P(X a…b 1)");
+    t.tecla(KeyCode::Down);
+    assert_eq!(t.c.foco, Foco::Funcoes(0), "começa pela conta");
+}
+
+/// Sem altura para as quatro linhas, a da conta escolhida não some.
+#[test]
+fn conta_escolhida_fica_a_vista() {
+    for linhas in 14..30 {
+        for f in ["sino", "zeros", "d5"] {
+            let mut t = Tela::grafica(f, 60, linhas);
+            t.c.painel_cheio = false;
+            t.desenha();
+            let i = FORMAS.iter().position(|x| x.id == f).unwrap();
+            let alvo = Alvo::Comando(Comando::Funcao(i));
+            assert!(t.c.alvos.iter().any(|(_, a)| *a == alvo), "{f} em {linhas}");
+        }
+    }
+}
+
+/// Todas as distribuições, em cada evento e no quantil, com os números mais
+/// extremos que cabem num campo: nada quebra, e o evento à vista tem cor.
+#[test]
+fn probabilidade_com_numeros_extremos() {
+    let casos = [
+        ("N", "-99999999999;1234567.8901", "-99990000000"),
+        ("t", "0.1", "99999999999"),
+        ("Q", "1000000", "999999.99999"),
+        ("F", "0.1;0.1", "0.0000000001"),
+        ("U", "-99999999999;999999999999", "-12345678901"),
+        ("E", "0.0000000001", "123456789012"),
+        ("G", "0.1;999999999999", "0.0000000001"),
+        ("B", "0.1;0.1", "0.9999999999"),
+        ("L", "-50;5", "0.0000000001"),
+        ("W", "1000;999999999999", "999000000000"),
+        ("Bin", "1000000;0.0000000001", "0"),
+        ("P", "1000000", "1000123"),
+        ("Geo", "0.000001", "1234567"),
+        ("BN", "1000;0.9999999999", "1000"),
+        ("H", "1000000;500000;500000", "250000"),
+    ];
+    for (i, (id, parametros, a)) in casos.into_iter().enumerate() {
+        for (j, opcao) in ["<=", "<", ">=", ">", "in", "quantil"]
+            .into_iter()
+            .enumerate()
+        {
+            idioma::usar([Idioma::Portugues, Idioma::Ingles][(i + j) % 2]);
+            let (colunas, linhas) = [(110, 34), (60, 24), (34, 14)][(i + j) % 3];
+            let mut t = Tela::com(modos(), colunas, linhas);
+            let e = &mut t.c.estado;
+            let tecla = |e: &Estado, id| e.modo().teclas().iter().position(|t| t.id == id);
+            let funcao = tecla(e, id).unwrap();
+            e.executa(Comando::Funcao(funcao));
+            let ultimos = match opcao {
+                "quantil" => {
+                    e.executa(Comando::Extra(1));
+                    "0.0000000001".to_owned()
+                }
+                _ => {
+                    let evento = tecla(e, opcao).unwrap();
+                    e.executa(Comando::Funcao(evento));
+                    if opcao == "in" {
+                        format!("{a};{a}")
+                    } else {
+                        a.to_owned()
+                    }
+                }
+            };
+            for (i, valor) in parametros.split(';').chain(ultimos.split(';')).enumerate() {
+                e.executa(Comando::Campo(i));
+                e.executa(Comando::Limpa);
+                for c in valor.chars() {
+                    e.digita(c);
+                }
+            }
+            let caso = format!("{id} {opcao}");
+            if let Err(erro) = e.resultado() {
+                // Beta(0,1; 0,1): x fica a 1e−97 de 1.
+                assert!(id == "B" && opcao == "quantil", "{caso}: {erro}");
+                continue;
+            }
+            t.desenha();
+            if !t.c.painel_cabe {
+                t.tecla(KeyCode::F(4));
+            }
+            for texto in ["NaN", "inf ", "indefinido", "undefined"] {
+                assert!(!t.mostra(texto), "{caso}: {texto}");
+            }
+            let grafico = t.c.estado.resultado().as_ref().unwrap().grafico.clone();
+            let ha_evento = match grafico.unwrap() {
+                Grafico::Curva { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
+                Grafico::Barras { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
+                Grafico::Dispersao { .. } => false,
+            };
+            let destaque = crate::cores::cores(true, true).destaque;
+            let pintou = t.cores_dos_blocos().contains(&destaque);
+            assert_eq!(pintou, ha_evento, "{caso} em {colunas}×{linhas}");
+            for _ in 0..4 {
+                t.tecla(KeyCode::F(4));
+                t.tecla(KeyCode::PageDown);
+            }
+        }
+    }
+    idioma::usar(Idioma::Portugues);
 }

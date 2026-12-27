@@ -11,6 +11,8 @@ pub struct Cores {
     pub destaque: Color,
     pub sobre_destaque: Color,
     pub erro: Color,
+    /// Barras fora do evento.
+    pub barra: Color,
 }
 
 const fn de_paleta(p: &Paleta) -> Cores {
@@ -22,6 +24,7 @@ const fn de_paleta(p: &Paleta) -> Cores {
         destaque: Color::from_u32(p.destaque),
         sobre_destaque: Color::from_u32(p.sobre_destaque),
         erro: Color::from_u32(p.erro),
+        barra: Color::from_u32(p.barra),
     }
 }
 
@@ -38,6 +41,7 @@ const DO_TERMINAL: Cores = Cores {
     destaque: Color::Blue,
     sobre_destaque: Color::White,
     erro: Color::Red,
+    barra: Color::DarkGray,
 };
 
 pub const fn cores(todas: bool, escuro: bool) -> &'static Cores {

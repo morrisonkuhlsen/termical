@@ -4,13 +4,35 @@
 //! Só chame funções do núcleo aqui. Nada de fórmula, tabela ou valor fixo.
 //! `None` quer dizer "ainda não existe" e faz o teste da fase falhar.
 
+use crate::distribuicoes::Distribuicao;
 use crate::modo::Erro;
-use crate::{combinatoria, expressao as analisador};
+use crate::{combinatoria, especiais, expressao as analisador};
 
 /// Funções em ponto flutuante. Formato dos argumentos: `docs/ESPEC.md`.
 #[must_use]
-pub fn numerico(_funcao: &str, _args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
-    None
+pub fn numerico(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
+    if let ("ln_gama", &[x]) = (funcao, args) {
+        return Some(Ok(vec![especiais::ln_gama(x)]));
+    }
+    distribuicao(funcao, args).map(|r| r.map(|v| vec![v]))
+}
+
+/// `<D>.<função>`, com os parâmetros da distribuição e depois x ou p.
+fn distribuicao(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
+    let (id, funcao) = funcao.split_once('.')?;
+    let (&x, parametros) = args.split_last()?;
+    let d = match Distribuicao::nova(id, parametros) {
+        Ok(d) => d,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(match funcao {
+        "pdf" if !d.discreta() => Ok(d.densidade(x)),
+        "pmf" if d.discreta() => Ok(d.densidade(x)),
+        "cdf" => d.caudas(x).map(|c| c.ate),
+        "sf" => d.caudas(x).map(|c| c.acima),
+        "quantil" => d.quantil(x),
+        _ => return None,
+    })
 }
 
 /// Contagem exata. Devolve todos os dígitos, sem separador.

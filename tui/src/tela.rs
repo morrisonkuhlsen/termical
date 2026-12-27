@@ -3,7 +3,7 @@
 use comum::estado::{ALGARISMOS_MATRIZ, Aba, Comando, em_texto};
 use nucleo::formato::numero;
 use nucleo::idioma::{frase, marca_decimal};
-use nucleo::modo::Resultado;
+use nucleo::modo::{Resultado, Saida};
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
@@ -12,6 +12,7 @@ use ratatui::text::Span;
 use ratatui::widgets::{Clear, Widget};
 
 use crate::cores::{Cores, cores};
+use crate::grafico::{self, Cor};
 use crate::{Alvo, Foco, Terminal};
 
 /// O nome, para quando a logo não cabe.
@@ -38,6 +39,10 @@ const COLUNAS_TECLADO: u16 = 5;
 const LINHAS_TECLADO: u16 = 4;
 const LINHAS_RESULTADO: usize = 4;
 const LINHAS_HISTORICO: usize = 3;
+/// Linhas das colunas do gráfico, sem o eixo.
+const GRAFICO_MINIMO: usize = 3;
+const GRAFICO_MAXIMO: usize = 12;
+const VAO_ABAS: usize = 3;
 
 /// O mesmo teclado da janela, na mesma ordem. O `=` ocupa duas colunas.
 const TECLADO: [(&str, Comando); 19] = [
@@ -64,8 +69,8 @@ const TECLADO: [(&str, Comando); 19] = [
 
 /// Uma linha do painel, que pode ser clicável.
 struct Trecho {
-    texto: String,
-    estilo: Style,
+    /// Pedaços seguidos, cada um no seu estilo.
+    partes: Vec<(String, Style)>,
     a_direita: bool,
     alvo: Option<Comando>,
 }
@@ -315,19 +320,23 @@ impl Terminal {
     }
 
     fn rodape(&self, buf: &mut Buffer, c: &Cores, area: Rect) {
-        let campos = [
+        let mut campos = vec![
             ("Enter", frase("guarda", "save")),
             ("↓", frase("funções", "functions")),
             ("F2", frase("modos", "modes")),
-            ("F4", frase("histórico", "history")),
+            ("F4", ""),
             ("Ctrl+Q", frase("sai", "quit")),
+        ];
+        let extras = self.estado.modo().extras().iter();
+        campos.extend(["F8", "F9"].into_iter().zip(extras.map(|t| t.rotulo)));
+        campos.extend([
             ("F3", frase("tema", "theme")),
             ("F6", "MS"),
             ("F7", "MR"),
             ("F5", "±"),
             ("Tab", frase("campo", "field")),
             ("Del", frase("limpa", "clear")),
-        ];
+        ]);
         let dicas: &[(&str, &str)] = match self.foco {
             Foco::Campos => &campos,
             Foco::Funcoes(_) => &[
@@ -346,13 +355,18 @@ impl Terminal {
                 ("Esc", frase("volta", "back")),
             ],
         };
+        let f4 = match self.proxima_aba() {
+            _ if !self.painel_cabe && !self.painel_cheio => frase("painel", "panel"),
+            _ if self.painel_cheio && self.estado.aba() == Aba::Historico => {
+                frase("calculadora", "calculator")
+            }
+            Aba::Grafico => frase("gráfico", "graph"),
+            Aba::Passos => frase("passos", "steps"),
+            Aba::Historico => frase("histórico", "history"),
+        };
         let mut x = area.x + MARGEM;
         for (tecla, faz) in dicas {
-            let faz = match (*tecla, self.estado.aba) {
-                ("F4", _) if !self.painel_cabe && !self.painel_cheio => frase("painel", "panel"),
-                ("F4", Aba::Historico) => frase("passos", "steps"),
-                _ => faz,
-            };
+            let faz = if *tecla == "F4" { &f4 } else { faz };
             let ocupa = (largura(tecla) + 1 + largura(faz)) as u16;
             if x + ocupa + MARGEM > area.right() {
                 break;
@@ -471,14 +485,22 @@ impl Terminal {
     ) {
         let teclas = self.estado.modo().teclas();
         let funcoes = self.funcoes();
-        let acesa = funcoes.iter().position(|i| self.estado.acesa(&teclas[*i]));
         let no_cursor = match self.foco {
             Foco::Funcoes(i) => Some(i),
             _ => None,
         };
-        // Se nem todas cabem, a escolhida aparece.
-        let linha = no_cursor.or(acesa).unwrap_or(0) / colunas;
-        let primeira = (linha + 1).saturating_sub(area.height.into());
+        // Se nem todas cabem, a do cursor aparece; sem cursor, todas as acesas
+        // ou, quando ficam longe demais, a conta escolhida.
+        let altura = usize::from(area.height);
+        let acesa = |i: &usize| self.estado.acesa(&teclas[funcoes[*i]]);
+        let escolhida = self.escolhida().unwrap_or(0) / colunas;
+        let ultima = (0..funcoes.len()).rfind(acesa).unwrap_or(0) / colunas;
+        let linha = match no_cursor {
+            Some(i) => i / colunas,
+            None if ultima < escolhida + altura => ultima.max(escolhida),
+            None => escolhida,
+        };
+        let primeira = (linha + 1).saturating_sub(altura);
         for (i, funcao) in funcoes.iter().enumerate() {
             let Some(fila) = (i / colunas).checked_sub(primeira) else {
                 continue;
@@ -495,7 +517,7 @@ impl Terminal {
             let comando = Comando::Funcao(*funcao);
             let estilo = if no_cursor == Some(i) {
                 Style::new().fg(c.sobre_destaque).bg(c.destaque)
-            } else if acesa == Some(i) {
+            } else if acesa(&i) {
                 Style::new().fg(c.destaque).bold()
             } else if self.estado.disponivel(comando) {
                 Style::new().fg(c.texto)
@@ -526,6 +548,16 @@ impl Terminal {
                 Comando::Digita(',') => (marca.to_string(), Comando::Digita(marca)),
                 _ => (rotulo.to_owned(), comando),
             };
+            let extra = match comando {
+                Comando::GuardaMemoria => Some(0),
+                Comando::UsaMemoria => Some(1),
+                _ => None,
+            };
+            let extra = extra.and_then(|n| Some((n, self.estado.modo().extras().get(n)?)));
+            let (rotulo, comando) = extra.map_or((rotulo, comando), |(n, tecla)| {
+                (tecla.rotulo.to_owned(), Comando::Extra(n))
+            });
+            let acesa = extra.is_some_and(|(_, tecla)| self.estado.acesa(tecla));
             let i = i as u16;
             let igual = comando == Comando::Iguala;
             // A tecla inteira responde ao clique, e não só o caractere.
@@ -539,6 +571,7 @@ impl Terminal {
             let estilo = match (comando, ligado) {
                 (_, false) => Style::new().fg(c.secundario).add_modifier(Modifier::DIM),
                 (Comando::Iguala, _) => Style::new().fg(c.sobre_destaque).bg(c.destaque).bold(),
+                _ if acesa => Style::new().fg(c.destaque).bold(),
                 (Comando::Digita(_) | Comando::TrocaSinal, _) => Style::new().fg(c.texto).bold(),
                 _ => Style::new().fg(c.secundario),
             };
@@ -555,16 +588,27 @@ impl Terminal {
 
     fn painel(&mut self, buf: &mut Buffer, c: &Cores, area: Rect) {
         let mut x = area.x;
-        for (aba, nome) in [
+        let mut abas = vec![
+            (Aba::Grafico, frase("Gráfico", "Graph")),
             (Aba::Passos, frase("Passo a passo", "Step by step")),
             (Aba::Historico, frase("Histórico", "History")),
-        ] {
+        ];
+        abas.retain(|(aba, _)| *aba != Aba::Grafico || self.estado.com_grafico());
+        let nomes: usize = abas.iter().map(|(_, nome)| largura(nome)).sum();
+        if nomes + (abas.len() - 1) * VAO_ABAS > area.width.into() {
+            for (aba, nome) in &mut abas {
+                if *aba == Aba::Passos {
+                    *nome = frase("Passos", "Steps");
+                }
+            }
+        }
+        for (aba, nome) in abas {
             let onde = Rect {
                 x,
                 width: (largura(nome) as u16).min(area.right().saturating_sub(x)),
                 ..linha_de(area, 0)
             };
-            let estilo = if self.estado.aba == aba {
+            let estilo = if self.estado.aba() == aba {
                 Style::new().fg(c.destaque).bold()
             } else {
                 Style::new().fg(c.secundario)
@@ -572,18 +616,29 @@ impl Terminal {
             escreve(buf, onde, nome, estilo);
             self.alvos
                 .push((onde, Alvo::Comando(Comando::MostraAba(aba))));
-            x += largura(nome) as u16 + 3;
+            x += (largura(nome) + VAO_ABAS) as u16;
         }
         let dentro = Rect {
             y: area.y + 2,
             height: area.height.saturating_sub(2),
             ..area
         };
-        let linhas = match self.estado.aba {
-            Aba::Passos => self.passos(c, dentro.width.into()),
-            Aba::Historico => self.historico(c, dentro.width.into()),
-        };
         let altura = usize::from(dentro.height);
+        let maximo = usize::from(dentro.width);
+        let linhas = match (self.estado.aba(), self.estado.resultado()) {
+            (Aba::Historico, _) => self.historico(c, maximo),
+            (_, Err(e)) => {
+                let linhas = quebra(&e.0, maximo).into_iter();
+                let trecho = |l| Trecho {
+                    partes: vec![(l, Style::new().fg(c.erro))],
+                    a_direita: false,
+                    alvo: None,
+                };
+                linhas.map(trecho).collect()
+            }
+            (Aba::Grafico, Ok(saida)) => Self::grafico(c, saida, maximo, altura),
+            (Aba::Passos, Ok(saida)) => Self::passos(c, saida, maximo),
+        };
         if let Foco::Historico(i) = self.foco {
             let (de, ate) = (i * LINHAS_HISTORICO, (i + 1) * LINHAS_HISTORICO - 1);
             self.rolagem = self.rolagem.min(de).max(ate.saturating_sub(altura));
@@ -592,10 +647,18 @@ impl Terminal {
         let resto = linhas.len() - self.rolagem;
         for (i, l) in linhas.iter().skip(self.rolagem).take(altura).enumerate() {
             let onde = linha_de(dentro, i as u16);
-            if l.a_direita {
-                escreve_a_direita(buf, onde, &l.texto, l.estilo);
-            } else {
-                escreve(buf, onde, &l.texto, l.estilo);
+            let ocupa: usize = l.partes.iter().map(|(t, _)| largura(t)).sum();
+            let sobra = usize::from(onde.width).saturating_sub(ocupa);
+            let mut x = if l.a_direita { sobra as u16 } else { 0 };
+            for (texto, estilo) in &l.partes {
+                let x_da_parte = x.min(onde.width);
+                let parte = Rect {
+                    x: onde.x + x_da_parte,
+                    width: onde.width - x_da_parte,
+                    ..onde
+                };
+                escreve(buf, parte, texto, *estilo);
+                x = x_da_parte + largura(texto) as u16;
             }
             if let Some(comando) = l.alvo {
                 self.alvos.push((onde, Alvo::Comando(comando)));
@@ -615,24 +678,14 @@ impl Terminal {
         }
     }
 
-    fn passos(&self, c: &Cores, maximo: usize) -> Vec<Trecho> {
+    fn passos(c: &Cores, saida: &Saida, maximo: usize) -> Vec<Trecho> {
         let mut linhas = Vec::new();
         let mut poe = |texto: String, cor, a_direita| {
             linhas.push(Trecho {
-                texto,
-                estilo: Style::new().fg(cor),
+                partes: vec![(texto, Style::new().fg(cor))],
                 a_direita,
                 alvo: None,
             });
-        };
-        let saida = match self.estado.resultado() {
-            Ok(saida) => saida,
-            Err(e) => {
-                for l in quebra(&e.0, maximo) {
-                    poe(l, c.erro, false);
-                }
-                return linhas;
-            }
         };
         for (i, passo) in saida.passos.iter().enumerate() {
             let marca = format!("{}. ", i + 1);
@@ -651,6 +704,45 @@ impl Terminal {
             }
             poe(String::new(), c.texto, false);
         }
+        linhas.extend(Self::fatos(c, saida, maximo));
+        linhas
+    }
+
+    fn grafico(c: &Cores, saida: &Saida, maximo: usize, altura: usize) -> Vec<Trecho> {
+        // Metade do painel fica para o eixo e os fatos.
+        let altura = (altura / 2).clamp(GRAFICO_MINIMO, GRAFICO_MAXIMO);
+        let desenho = saida.grafico.as_ref();
+        let mut linhas = Vec::new();
+        if let Some(d) = desenho.and_then(|g| grafico::desenha(g, maximo, altura)) {
+            let estilo = |cor| match cor {
+                Cor::Fora => Style::new().fg(c.barra),
+                Cor::Evento => Style::new().fg(c.destaque),
+            };
+            let colunas = d.linhas.into_iter().map(|l| {
+                let partes = l.into_iter().map(|(texto, cor)| (texto, estilo(cor)));
+                partes.collect()
+            });
+            let secundario = Style::new().fg(c.secundario);
+            let embaixo = [d.eixo, d.numeros, String::new()].map(|t| vec![(t, secundario)]);
+            linhas.extend(colunas.chain(embaixo).map(|partes| Trecho {
+                partes,
+                a_direita: false,
+                alvo: None,
+            }));
+        }
+        linhas.extend(Self::fatos(c, saida, maximo));
+        linhas
+    }
+
+    fn fatos(c: &Cores, saida: &Saida, maximo: usize) -> Vec<Trecho> {
+        let mut linhas = Vec::new();
+        let mut poe = |texto: String, cor, a_direita| {
+            linhas.push(Trecho {
+                partes: vec![(texto, Style::new().fg(cor))],
+                a_direita,
+                alvo: None,
+            });
+        };
         for (nome, valor) in &saida.fatos {
             let vao = maximo.saturating_sub(largura(nome) + largura(valor));
             if vao >= 2 {
@@ -669,8 +761,7 @@ impl Terminal {
 
     fn historico(&self, c: &Cores, maximo: usize) -> Vec<Trecho> {
         let simples = |texto: String, cor, alvo| Trecho {
-            texto,
-            estilo: Style::new().fg(cor),
+            partes: vec![(texto, Style::new().fg(cor))],
             a_direita: false,
             alvo,
         };

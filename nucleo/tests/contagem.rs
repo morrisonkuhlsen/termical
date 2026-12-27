@@ -358,7 +358,7 @@ fn calcular(tecla: &str, valores: &[&str]) -> Result<Saida, Erro> {
     Contagem.calcular(&Entrada {
         tecla: tecla.to_owned(),
         campos: Contagem
-            .campos(tecla)
+            .campos(tecla, "")
             .into_iter()
             .zip(valores)
             .map(|(campo, valor)| (campo.id, (*valor).to_owned()))
@@ -403,7 +403,7 @@ fn a_tela_mostra_o_numero_exato() {
         for rodada in 0..120 {
             let maximo = [6, 30, 200, 333][rodada % 4];
             let args: Vec<u32> = Contagem
-                .campos(tecla)
+                .campos(tecla, "")
                 .iter()
                 .map(|_| s.ate(maximo))
                 .collect();
@@ -477,7 +477,7 @@ fn a_faixa_da_mensagem_vale_para_a_tecla() {
         "fat", "circ", "des", "cat", "arr", "comb", "rep", "pot", "sti",
     ] {
         for errado in ["−1", "2,5", "1001"] {
-            let campos = Contagem.campos(tecla).len();
+            let campos = Contagem.campos(tecla, "").len();
             let mensagem = calcular(tecla, &[errado, "2"][..campos]).unwrap_err().0;
             let numeros: Vec<&str> = mensagem
                 .split(|c: char| !c.is_ascii_digit())

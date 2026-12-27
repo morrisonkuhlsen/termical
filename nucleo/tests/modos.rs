@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use nucleo::modo::{Entrada, Erro, Modo, Resultado, Saida, TipoCampo, modos};
+use nucleo::modo::{Acao, Entrada, Erro, Grafico, Modo, Resultado, Saida, Tecla, TipoCampo, modos};
 
 const TEXTOS: [&str; 34] = [
     "",
@@ -100,6 +100,9 @@ fn conferir_saida(saida: &Saida, contexto: &str) {
         conferir_texto(nome, contexto);
         conferir_texto(valor, contexto);
     }
+    if let Some(grafico) = &saida.grafico {
+        conferir_grafico(grafico, contexto);
+    }
     match &saida.resultado {
         Resultado::Numero { texto, valor } => {
             assert!(!texto.is_empty(), "{contexto}");
@@ -128,6 +131,49 @@ fn conferir_saida(saida: &Saida, contexto: &str) {
     }
 }
 
+/// As convenções escritas em [`Grafico`].
+fn conferir_grafico(grafico: &Grafico, contexto: &str) {
+    let em_ordem = |pontos: &[(f64, f64)], salto: f64| {
+        assert!(
+            pontos
+                .iter()
+                .all(|(x, y)| x.is_finite() && y.is_finite() && *y >= 0.0),
+            "ponto não finito ou negativo ({contexto})"
+        );
+        assert!(
+            pontos.windows(2).all(|p| p[1].0 - p[0].0 >= salto),
+            "x fora de ordem ({contexto})"
+        );
+    };
+    match grafico {
+        Grafico::Curva { pontos, destaque } => {
+            em_ordem(pontos, 0.0);
+            em_ordem(destaque, 0.0);
+            assert!(pontos.len() >= 2, "{contexto}");
+            assert!(pontos.iter().any(|p| p.1 > 0.0), "curva nula ({contexto})");
+            let (de, ate) = (pontos[0].0, pontos[pontos.len() - 1].0);
+            assert!(de < ate, "{contexto}");
+            assert!(
+                destaque.iter().all(|p| (de..=ate).contains(&p.0)),
+                "destaque fora da faixa ({contexto})"
+            );
+        }
+        Grafico::Barras { barras, destaque } => {
+            em_ordem(barras, 1.0);
+            em_ordem(destaque, 1.0);
+            let quantas = barras.len() + destaque.len();
+            assert!((1..=121).contains(&quantas), "{quantas} ({contexto})");
+            assert!(
+                destaque.iter().all(|d| barras.iter().all(|b| b.0 != d.0)),
+                "barra repetida ({contexto})"
+            );
+        }
+        Grafico::Dispersao { pontos, .. } => {
+            assert!(pontos.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
+        }
+    }
+}
+
 fn conferir(resultado: Result<Saida, Erro>, contexto: &str) {
     match resultado {
         Ok(saida) => conferir_saida(&saida, contexto),
@@ -143,11 +189,43 @@ fn conferir(resultado: Result<Saida, Erro>, contexto: &str) {
     }
 }
 
+/// Teclas que são uma conta; as de opção não têm campos próprios.
+fn contas(modo: &dyn Modo) -> impl Iterator<Item = &'static Tecla> {
+    modo.teclas().iter().filter(|t| t.acao != Acao::Opcao)
+}
+
+fn teclas_de_opcao(modo: &dyn Modo) -> impl Iterator<Item = &'static Tecla> {
+    let todas = modo.teclas().iter().chain(modo.extras());
+    todas.filter(|t| t.acao == Acao::Opcao)
+}
+
+/// Toda opção a que se chega apertando teclas, a partir da inicial.
+fn opcoes(modo: &dyn Modo) -> Vec<&'static str> {
+    let mut achadas = vec![modo.opcao_inicial()];
+    let mut i = 0;
+    while i < achadas.len() {
+        for tecla in teclas_de_opcao(modo) {
+            if let Some(nova) = modo.troca(tecla.id, achadas[i])
+                && !achadas.contains(&nova)
+            {
+                achadas.push(nova);
+            }
+        }
+        i += 1;
+    }
+    achadas
+}
+
 fn entrada(modo: &dyn Modo, tecla: &str, textos: &[&str]) -> Entrada {
+    entrada_com_opcao(modo, tecla, "", textos)
+}
+
+fn entrada_com_opcao(modo: &dyn Modo, tecla: &str, opcao: &str, textos: &[&str]) -> Entrada {
     Entrada {
         tecla: tecla.to_owned(),
+        opcao: opcao.to_owned(),
         campos: modo
-            .campos(tecla)
+            .campos(tecla, opcao)
             .into_iter()
             .zip(textos)
             .map(|(campo, texto)| (campo.id, (*texto).to_owned()))
@@ -157,12 +235,16 @@ fn entrada(modo: &dyn Modo, tecla: &str, textos: &[&str]) -> Entrada {
 }
 
 /// Todas as combinações de textos de borda em até dois campos; com três, os
-/// dois primeiros variam e o terceiro percorre alguns.
+/// dois primeiros variam e o terceiro percorre alguns. Os modos com opções têm
+/// contas demais para isso e ficam em [`bordas_em_toda_opcao`].
 #[test]
 fn bordas_em_toda_tecla() {
     for modo in modos() {
-        for tecla in modo.teclas() {
-            let campos = modo.campos(tecla.id).len();
+        if opcoes(&*modo).len() > 1 {
+            continue;
+        }
+        for tecla in contas(&*modo) {
+            let campos = modo.campos(tecla.id, "").len();
             let segundos: &[&str] = if campos > 1 { &TEXTOS } else { &["0"] };
             let terceiros: &[&str] = if campos > 2 {
                 &["", "0", "1", "1000", "−1"]
@@ -182,11 +264,115 @@ fn bordas_em_toda_tecla() {
     }
 }
 
+/// Em cada conta e opção: cada texto em cada campo com os outros no padrão, o
+/// mesmo texto em todos, e pares de textos escolhidos nos dois últimos campos.
+fn bordas_das_opcoes(resto: usize, partes: usize) {
+    const PARES: [&str; 5] = ["0", "1", "2,5", "−1", "1000"];
+    for modo in modos() {
+        let opcoes = opcoes(&*modo);
+        if opcoes.len() == 1 {
+            continue;
+        }
+        for (i, tecla) in contas(&*modo).enumerate() {
+            if i % partes != resto {
+                continue;
+            }
+            for opcao in &opcoes {
+                let padroes: Vec<String> = modo
+                    .campos(tecla.id, opcao)
+                    .into_iter()
+                    .map(|c| c.padrao)
+                    .collect();
+                let padroes: Vec<&str> = padroes.iter().map(String::as_str).collect();
+                let mut casos = vec![padroes.clone()];
+                for texto in TEXTOS {
+                    casos.push(vec![texto; padroes.len()]);
+                    for i in 0..padroes.len() {
+                        let mut textos = padroes.clone();
+                        textos[i] = texto;
+                        casos.push(textos);
+                    }
+                }
+                for a in PARES {
+                    for b in PARES {
+                        let mut textos = padroes.clone();
+                        let n = textos.len();
+                        textos[n - 2] = a;
+                        textos[n - 1] = b;
+                        casos.push(textos);
+                    }
+                }
+                for textos in casos {
+                    let contexto = format!("{} {} {opcao} {textos:?}", modo.id(), tecla.id);
+                    let entrada = entrada_com_opcao(&*modo, tecla.id, opcao, &textos);
+                    conferir(modo.calcular(&entrada), &contexto);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bordas_em_toda_opcao_1() {
+    bordas_das_opcoes(0, 4);
+}
+
+#[test]
+fn bordas_em_toda_opcao_2() {
+    bordas_das_opcoes(1, 4);
+}
+
+#[test]
+fn bordas_em_toda_opcao_3() {
+    bordas_das_opcoes(2, 4);
+}
+
+#[test]
+fn bordas_em_toda_opcao_4() {
+    bordas_das_opcoes(3, 4);
+}
+
+/// Toda opção abre com um resultado, tem os seus campos e acende uma tecla de
+/// evento; a vazia e a desconhecida valem a inicial.
+#[test]
+fn contrato_das_opcoes() {
+    for modo in modos() {
+        let opcoes = opcoes(&*modo);
+        assert!(modo.extras().len() <= 2);
+        for tecla in contas(&*modo) {
+            for opcao in &opcoes {
+                let campos = modo.campos(tecla.id, opcao);
+                let contexto = format!("{} {} {opcao}", modo.id(), tecla.id);
+                assert!(
+                    modo.campo_inicial(tecla.id, opcao) < campos.len(),
+                    "{contexto}"
+                );
+                let padroes: Vec<&str> = campos.iter().map(|c| c.padrao.as_str()).collect();
+                let entrada = entrada_com_opcao(&*modo, tecla.id, opcao, &padroes);
+                let saida = modo.calcular(&entrada);
+                assert!(saida.is_ok(), "{contexto}: {saida:?}");
+            }
+            let inicial = modo.opcao_inicial();
+            for estranha in ["", "nada", "Q>"] {
+                assert_eq!(
+                    modo.campos(tecla.id, estranha),
+                    modo.campos(tecla.id, inicial)
+                );
+            }
+        }
+        for opcao in opcoes.iter().filter(|o| !o.is_empty()) {
+            let acesas = modo.teclas().iter().filter(|t| modo.acende(t.id, opcao));
+            assert_eq!(acesas.count(), 1, "{opcao}");
+        }
+        assert_eq!(modo.troca("nada", modo.opcao_inicial()), None);
+    }
+}
+
 #[test]
 fn campo_faltando_repetido_ou_desconhecido() {
     for modo in modos() {
-        for tecla in modo.teclas() {
-            let campos = modo.campos(tecla.id);
+        for tecla in contas(&*modo) {
+            let campos = modo.campos(tecla.id, "");
             for falta in 0..campos.len() {
                 let mut e = Entrada {
                     tecla: tecla.id.to_owned(),
@@ -214,7 +400,7 @@ fn campo_faltando_repetido_ou_desconhecido() {
 fn tecla_que_nao_existe() {
     for modo in modos() {
         for tecla in ["", " ", "nada", "FAT", "fat ", "inf", "\u{0}"] {
-            for campo in modo.campos(tecla) {
+            for campo in modo.campos(tecla, "") {
                 assert!(!campo.id.is_empty());
             }
             let textos = ["5", "2", "1"];
@@ -228,9 +414,9 @@ fn tecla_que_nao_existe() {
 #[test]
 fn ans_e_lista_estranhos() {
     for modo in modos() {
-        for tecla in modo.teclas() {
+        for tecla in contas(&*modo) {
             let padroes: Vec<String> = modo
-                .campos(tecla.id)
+                .campos(tecla.id, "")
                 .into_iter()
                 .map(|c| c.padrao)
                 .collect();
@@ -257,9 +443,12 @@ fn descricao_dos_modos_e_das_teclas() {
             conferir_texto(texto, modo.id());
         }
         assert!(!modo.teclas().is_empty());
-        for tecla in modo.teclas() {
+        for tecla in modo.teclas().iter().chain(modo.extras()) {
             assert!(!tecla.id.is_empty() && !tecla.rotulo.is_empty() && !tecla.nome.is_empty());
-            let campos = modo.campos(tecla.id);
+            conferir_texto(tecla.nome, tecla.id);
+        }
+        for tecla in contas(&*modo) {
+            let campos = modo.campos(tecla.id, "");
             assert!(!campos.is_empty(), "{} {}", modo.id(), tecla.id);
             for (i, campo) in campos.iter().enumerate() {
                 assert!(!campo.rotulo.is_empty() && !campo.padrao.is_empty());

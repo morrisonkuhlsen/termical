@@ -8,6 +8,17 @@ Until 1.0.0, a minor version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Probability mode: 15 distributions, with `≤`, `<`, `≥`, `>`, from a to b, and quantiles. Each tail is
+  computed directly, and the steps are shown ([#13]).
+- Plots in the terminal and in the window, with the region of the event shaded ([#13]).
+- In the terminal, `F9` switches to the complement and `F10` goes from a probability back to x.
+
+### Changed
+
+- The calculator opens in Probability mode. `F2` switches to the others.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -51,6 +62,7 @@ First version, under the name MK Calc.
 - Desktop window with the same modes.
 - English and Brazilian Portuguese.
 
+[#13]: https://github.com/morrisonkuhlsen/termical/issues/13
 [#19]: https://github.com/morrisonkuhlsen/termical/issues/19
 [#21]: https://github.com/morrisonkuhlsen/termical/issues/21
 [#22]: https://github.com/morrisonkuhlsen/termical/issues/22

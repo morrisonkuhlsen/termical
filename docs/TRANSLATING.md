@@ -195,3 +195,125 @@ text. Please comment on the issue before starting, so two people do not do the s
 | panel | painel | |
 | steps | passos | |
 | Press Enter to save a calculation here. | Aperte Enter para guardar um cálculo aqui. | |
+| Probability | Probabilidade | |
+| 15 distributions, with quantiles | 15 distribuições, com quantil | |
+| Normal | Normal | |
+| mean μ | média μ | |
+| sd σ | desvio σ | |
+| Student's t | t de Student | |
+| df ν | graus ν | |
+| Chi-squared | Qui-quadrado | |
+| Snedecor's F | F de Snedecor | |
+| df ν₁ | graus ν₁ | |
+| df ν₂ | graus ν₂ | |
+| Uniform | Uniforme | |
+| min | mín. | |
+| max | máx. | |
+| rate λ | taxa λ | |
+| Gamma | Gama | |
+| shape α | forma α | |
+| rate β | taxa β | |
+| Log-normal | Log-normal | |
+| log mean μ | μ do log | |
+| log sd σ | σ do log | |
+| Weibull | Weibull | |
+| shape k | forma k | |
+| scale λ | escala λ | |
+| Binomial | Binomial | |
+| Poisson | Poisson | |
+| Geometric (trials until the 1st success) | Geométrica (tentativas até o 1º sucesso) | |
+| NBin | BinN | |
+| Negative binomial (trials until the r-th success) | Binomial negativa (tentativas até o r-ésimo sucesso) | |
+| Hyper | Hiper | |
+| Hypergeometric | Hipergeométrica | |
+| total N | total N | |
+| succ. K | suc. K | |
+| sample n | amos. n | |
+| At most a | Até a | |
+| Less than a | Menos que a | |
+| At least a | Pelo menos a | |
+| More than a | Mais que a | |
+| From a to b | De a até b | |
+| Complement | Complemento | |
+| Quantile | Quantil | |
+| The rate λ | A taxa λ | |
+| The probability p | A probabilidade p | |
+| The mean μ | A média μ | |
+| The standard deviation σ | O desvio σ | |
+| The degrees of freedom ν | O número de graus ν | |
+| The degrees of freedom ν₁ | O número de graus ν₁ | |
+| The degrees of freedom ν₂ | O número de graus ν₂ | |
+| The minimum | O mínimo | |
+| The maximum | O máximo | |
+| The range from minimum to maximum | A distância do mínimo ao máximo | |
+| The shape α | A forma α | |
+| The rate β | A taxa β | |
+| The parameter α | O parâmetro α | |
+| The parameter β | O parâmetro β | |
+| The log mean μ | O μ do logaritmo | |
+| The log sd σ | O σ do logaritmo | |
+| The shape k | A forma k | |
+| The scale λ | A escala λ | |
+| The number of trials n | O número de tentativas n | |
+| The number of successes r | O número de sucessos r | |
+| The total N | O total N | |
+| The number of successes K | O número de sucessos K | |
+| The sample n | A amostra n | |
+| Could not compute this accurately: use less extreme values | Não deu para calcular com precisão: use valores menos extremos | |
+| {nome} must be greater than zero | {nome} precisa ser maior que zero | |
+| {nome} must be between {menor} and {maior} | {nome} precisa estar entre {menor} e {maior} | |
+| {nome} must be an integer from {menor} to {maior} | {nome} precisa ser um inteiro de {menor} a {maior} | |
+| {nome} must be at least {menor} for values of this size | {nome} precisa ser pelo menos {menor} com valores desse tamanho | |
+| The maximum must be greater than the minimum | O máximo precisa ser maior que o mínimo | |
+| Choose one of the distributions | Escolha uma das distribuições do teclado | |
+| The value of a must be less than or equal to b | O valor de a precisa ser menor ou igual ao de b | |
+| The answer is beyond the numbers that fit here: use a less extreme probability | A resposta passa dos números que cabem aqui: use uma probabilidade menos extrema | |
+| The answer cannot be told apart from {ponta}: use a less extreme probability | A resposta não se distingue de {ponta}: use uma probabilidade menos extrema | |
+| The probability is too small: use at least {menor} | A probabilidade é pequena demais: use a partir de {menor} | |
+| The probability must be greater than 0 and less than 1 | A probabilidade precisa ser maior que 0 e menor que 1 | |
+| does not exist | não existe | |
+| Probability obtained | Probabilidade obtida | |
+| Mean E(X) | Média E(X) | |
+| SD of X | Desvio de X | |
+| Variance of X | Variância de X | |
+| A single point has no area | Um ponto só não tem área | |
+| Find the values that count | Veja quais valores contam | |
+| No possible value of X fits: {evento} = 0 | Nenhum valor possível de X atende: {evento} = 0 | |
+| Every possible value of X fits | Todo valor possível de X atende | |
+| Read the tail | Leia a cauda | |
+| Read the cumulative | Leia a acumulada | |
+| Use the complement | Use o complemento | |
+| Use the symmetry of the normal | Use a simetria da normal | |
+| Add up the upper tail directly: 1 − F would lose digits | Some a cauda de cima direto: 1 − F perderia algarismos | |
+| Subtract the cumulatives | Subtraia as acumuladas | |
+| Subtract the upper tails | Subtraia as caudas de cima | |
+| Add up the area directly: the range is narrow, and subtracting would lose digits | Some a área direto: a faixa é estreita, e subtrair perderia algarismos | |
+| Area under the curve from {de} to {ate}{igual} | Área sob a curva de {de} a {ate}{igual} | |
+| and | e | |
+| Use the cumulative formula | Use a fórmula da acumulada | |
+| Standardize | Padronize | |
+| Take the logarithm and standardize | Tire o logaritmo e padronize | |
+| Use the cumulative | Use a acumulada | |
+| F(x) = P(X ≤ x), with X ~ {} | F(x) = P(X ≤ x), com X ~ {} | |
+| X can take only one value | X só pode ter um valor | |
+| Compute each one | Calcule cada um | |
+| Add them up | Some | |
+| Add the ones left out and use the complement | Some os que ficam de fora e use o complemento | |
+| Sum the series: it is the chance of only failing before | Some a série: é a chance de só falhar antes | |
+| It is a single value | É um valor só | |
+| Switch to the lower tail | Passe para a cauda de baixo | |
+| Invert the cumulative | Inverta a acumulada | |
+| Solve the cumulative for x | Isole x na acumulada | |
+| Invert the cumulative by symmetry | Inverta a acumulada pela simetria | |
+| Undo the standardization | Desfaça a padronização | |
+| Undo the standardization and the logarithm | Desfaça a padronização e o logaritmo | |
+| Invert the upper tail | Inverta a cauda de cima | |
+| Check | Confira | |
+| Find the smallest k that fits | Procure o menor k que atende | |
+| The one before does not fit yet | O anterior ainda não atende | |
+| This is the first that fits | Este é o primeiro que atende | |
+| infinite | infinito / infinita | |
+| Graph | Gráfico | |
+| graph | gráfico | |
+| Steps | Passos | |
+| calculator | calculadora | |

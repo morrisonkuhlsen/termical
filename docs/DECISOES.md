@@ -35,7 +35,7 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
 - Fase 2. Em Probabilidade, `1−P` e `P→x` ficam no lugar de MS e MR, como na tela aprovada. No terminal, F6 e F7 continuam sendo a memória, e F9 e F10 são as duas teclas novas: F8 já copia.
 - Fase 2. O evento e o quantil são uma opção do modo (`Acao::Opcao`, `Modo::troca`), e não outra tecla escolhida: a interface acende as duas sem saber qual é o modo.
-- Fase 2. Cada distribuição guarda os próprios campos. O quantil tem dois, P(X ≤ x) = 0,95 e P(X > x) = 0,05: assim 1−P não troca o x de saída.
+- Fase 2. Cada distribuição guarda os próprios campos. O quantil tem dois, P(X ≤ x) = 0,95 e P(X > x) = 0,05, e `1−P` leva 1 − p de um para o outro: o x não muda. Se 1 − p não cabe num `f64`, como com p = 1e−20, a tecla fica apagada.
 - Fase 2. x − μ, 1 − p, máx. − mín. e a largura de a…b são calculados com os decimais digitados. Em `f64`, P(1 ≤ X ≤ 1,000000001) erraria já no 8º algarismo.
 - Fase 2. Probabilidade possível, mas menor que 1e−307, aparece como `< 1e−307` e não vai para MS nem Ans. Zero só aparece quando é exato.
 - Fase 2. p = 0 e p = 1 valem na binomial; na geométrica e na binomial negativa, só p = 1, porque com p = 0 o sucesso nunca chega.

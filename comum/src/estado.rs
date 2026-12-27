@@ -216,6 +216,7 @@ impl Estado {
         self.modo()
             .troca(tecla.id, self.lembrancas[self.atual].opcao)
             .is_some()
+            && self.modo().leva(tecla.id, &self.monta_entrada()).is_some()
     }
 
     /// O comando faz alguma coisa agora. Se não faz, a tecla fica apagada.
@@ -489,6 +490,10 @@ impl Estado {
         let Some(nova) = self.modo().troca(tecla, agora.opcao) else {
             return;
         };
+        let Some(levados) = self.modo().leva(tecla, &self.monta_entrada()) else {
+            return;
+        };
+        self.lembrancas[self.atual].valores.extend(levados);
         self.lembrancas[self.atual].opcao = nova;
         self.sai_do_historico();
         self.recomeca();

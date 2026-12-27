@@ -163,6 +163,11 @@ pub trait Modo {
     fn troca(&self, _tecla: &str, _opcao: &str) -> Option<&'static str> {
         None
     }
+    /// Campos (id, valor) que a troca muda, para a conta nova continuar a que está
+    /// na tela. `None` deixa a tecla apagada: o valor não sobrevive à troca.
+    fn leva(&self, _tecla: &str, _entrada: &Entrada) -> Option<Vec<(String, String)>> {
+        Some(Vec::new())
+    }
     /// A tecla de [`Acao::Opcao`] está acesa com esta opção.
     fn acende(&self, _tecla: &str, _opcao: &str) -> bool {
         false

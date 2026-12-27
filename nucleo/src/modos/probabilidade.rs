@@ -4,7 +4,7 @@
 //! passo a passo e o gráfico.
 
 use crate::distribuicoes::{Chance, Distribuicao, Evento, Momento, diferenca, na_faixa, z_do_log};
-use crate::formato::{ALGARISMOS_VISOR, ler_numero, numero, numero_com_erro};
+use crate::formato::{ALGARISMOS_VISOR, ler_numero, numero, numero_com_erro, para_campo};
 use crate::idioma::{frase, marca_decimal, separador};
 use crate::modo::{
     Acao, Campo, Entrada, Erro, Grafico, Modo, Passo, Resultado, Saida, Tecla, TipoCampo,
@@ -17,6 +17,8 @@ const ALGARISMOS_DIGITADOS: usize = 15;
 const ALGARISMOS_PARCELA: usize = 12;
 /// Abaixo disto o `f64` começa a perder algarismos: o visor diz só que é menor.
 const MENOR_EXATO: f64 = 1e-307;
+/// Erro relativo que `1−P` pode deixar em p: não chega aos algarismos do visor.
+const FOLGA_DA_TROCA: f64 = 1e-11;
 /// Entre a conta e a lei de X, na linha acima do resultado.
 const LEI: &str = ", X ~ ";
 /// Até esta quantidade, os valores e as parcelas são escritos um a um.
@@ -327,8 +329,8 @@ fn campos_do_evento(f: &Ficha, opcao: Opcao) -> Vec<(&'static str, &'static str,
     let [a, b, q, qs] = f.ids;
     match opcao {
         Opcao::Entre => vec![(a, "a", f.a), (b, "b", f.b)],
-        // Dois campos, para 1−P trocar a cauda sem levar junto a probabilidade da
-        // outra; de saída os dois pedem o mesmo x.
+        // Dois campos, porque ≤ e > pedem probabilidades diferentes; de saída os
+        // dois dão o mesmo x, e 1−P leva 1 − p de um para o outro.
         Opcao::QuantilAte => vec![(q, "P(X ≤ x)", "0.95")],
         Opcao::QuantilAcima => vec![(qs, "P(X > x)", "0.05")],
         _ => vec![(a, "a", f.a)],
@@ -417,6 +419,30 @@ impl Modo for Probabilidade {
             _ => return None,
         };
         Some(nova.id())
+    }
+
+    /// No quantil, `1−P` leva 1 − p para a outra cauda: o x fica o mesmo.
+    fn leva(&self, tecla: &str, entrada: &Entrada) -> Option<Vec<(String, String)>> {
+        let opcao = Opcao::ler(&entrada.opcao);
+        if tecla != "compl" || !opcao.quantil() {
+            return Some(Vec::new());
+        }
+        let ids = ficha(&entrada.tecla)?.ids;
+        let (daqui, dali) = if opcao == Opcao::QuantilAte {
+            (ids[2], ids[3])
+        } else {
+            (ids[3], ids[2])
+        };
+        let texto = entrada.campos.iter().find(|(id, _)| id == daqui);
+        let p = texto.and_then(|(_, texto)| ler_numero("", texto).ok());
+        // Sem uma probabilidade não há o que levar, e o visor já diz o que falta.
+        let Some(p) = p.filter(|p| *p > 0.0 && *p < 1.0) else {
+            return Some(Vec::new());
+        };
+        let outra = diferenca(1.0, p);
+        // 1 − 1e−20 não cabe num `f64`: iria virar 1, ou outro x.
+        ((diferenca(1.0, outra) / p - 1.0).abs() <= FOLGA_DA_TROCA)
+            .then(|| vec![(dali.to_owned(), para_campo(outra, TipoCampo::Numero))])
     }
 
     fn acende(&self, tecla: &str, opcao: &str) -> bool {

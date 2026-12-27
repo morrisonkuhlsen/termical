@@ -246,6 +246,62 @@ fn copia_de_probabilidade() {
     );
 }
 
+/// O complemento de P(X ≤ x) = 0,9 é P(X > x) = 0,1, com o mesmo x.
+#[test]
+fn complemento_do_quantil_guarda_o_x() {
+    usar(Idioma::Portugues);
+    let (compl, quantil) = (Comando::Extra(0), Comando::Extra(1));
+    let x = |e: &Estado| em_texto(&e.resultado().as_ref().unwrap().resultado);
+    let contas = modos()[0].teclas().iter();
+    let contas = contas.filter(|t| t.acao == Acao::Escolhe).count();
+    for conta in 0..contas {
+        for (p, outra) in [
+            ("0,1", "0,9"),
+            ("0,025", "0,975"),
+            ("0,5", "0,5"),
+            ("0,3333333333", "0,6666666667"),
+            ("0,0000001", "0,9999999"),
+            ("0,9999999999", "1e−10"),
+        ] {
+            let mut e = Estado::novo(modos()).unwrap();
+            e.executa(Comando::Funcao(conta));
+            e.executa(quantil);
+            for c in p.chars() {
+                e.digita(c);
+            }
+            let (antes, campo) = (x(&e), e.campos()[e.ativo()].id.clone());
+            e.executa(compl);
+            assert_ne!(e.campos()[e.ativo()].id, campo);
+            assert_eq!(e.valor(e.ativo()), outra, "conta {conta}, {p}");
+            assert_eq!(x(&e), antes, "conta {conta}, {p}");
+            e.executa(compl);
+            let volta = ler_numero("p", e.valor(e.ativo()));
+            assert_eq!(volta, ler_numero("p", p));
+            assert_eq!(x(&e), antes, "conta {conta}, {p}, ida e volta");
+        }
+    }
+    // 1 − 1e−20 não cabe num f64: a tecla apaga em vez de mudar o x.
+    let mut e = Estado::novo(modos()).unwrap();
+    let modo = |id| modos().iter().position(|m| m.id() == id).unwrap();
+    e.executa(Comando::EscolheModo(modo("expr")));
+    e.executa(Comando::Limpa);
+    for c in "10^(-20)".chars() {
+        e.digita(c);
+    }
+    e.executa(Comando::GuardaMemoria);
+    e.executa(Comando::EscolheModo(modo("prob")));
+    e.executa(quantil);
+    e.executa(Comando::UsaMemoria);
+    let antes = x(&e);
+    assert!(!e.disponivel(compl), "{}", e.valor(e.ativo()));
+    e.executa(compl);
+    assert_eq!(x(&e), antes);
+    // Campo sem probabilidade: a tecla ainda troca de cauda.
+    e.executa(Comando::Limpa);
+    e.digita('0');
+    assert!(e.resultado().is_err() && e.disponivel(compl));
+}
+
 /// Um inteiro enorme e um número com expoente, vindos de outros modos.
 #[test]
 fn memoria_de_outro_modo_num_campo_de_probabilidade() {

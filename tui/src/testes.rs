@@ -913,3 +913,23 @@ fn probabilidade_com_numeros_extremos() {
     }
     idioma::usar(Idioma::Portugues);
 }
+
+#[test]
+fn rodape_mostra_as_teclas_do_modo_em_80_colunas() {
+    let mut t = Tela::nova(80, 24);
+    t.modo("prob");
+    for _ in 0..3 {
+        for dica in ["F9 1−P", "F10 P→x", "F8 copia", "Ctrl+Q sai"] {
+            t.exige(dica);
+        }
+        t.tecla(KeyCode::F(4));
+        t.tecla(KeyCode::Esc);
+    }
+    // O contrário de a…b são dois pedaços: 1−P apaga e sai do rodapé.
+    escolhe(&mut t, "in");
+    assert!(!t.mostra("F9 1−P"));
+    t.exige("F10 P→x");
+    t.modo("cont");
+    t.exige("Enter guarda");
+    assert!(!t.mostra("F9") && !t.mostra("F10"));
+}

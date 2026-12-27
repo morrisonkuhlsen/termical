@@ -324,6 +324,33 @@ fn ficha(tecla: &str) -> Option<&'static Ficha> {
     FICHAS.iter().find(|f| f.id == tecla)
 }
 
+/// A probabilidade da outra cauda que pede o mesmo k que `p`; `outra` é 1 − p.
+///
+/// Quando p é uma acumulada vinda da memória, 1 − p já perdeu os últimos
+/// algarismos e pode cair do lado errado do degrau. Aí vale a outra cauda do
+/// próprio k, calculada direto.
+fn outra_com_o_mesmo_k(d: &Distribuicao, p: f64, outra: f64, acima: bool) -> Option<f64> {
+    let pede = |valor: f64, acima: bool| {
+        if acima {
+            d.quantil_superior(valor)
+        } else {
+            d.quantil(valor)
+        }
+    };
+    // Sem k não há o que guardar: o visor já diz por quê.
+    let Ok(k) = pede(p, acima) else {
+        return Some(outra);
+    };
+    let guarda = |valor: f64| pede(valor, !acima) == Ok(k);
+    if guarda(outra) {
+        return Some(outra);
+    }
+    let c = d.caudas(k).ok()?;
+    let direta = if acima { c.ate } else { c.acima };
+    // Mais longe que o erro de 1 − p já seria outra probabilidade.
+    ((direta - outra).abs() <= 2.0 * f64::EPSILON && guarda(direta)).then_some(direta)
+}
+
 /// Id, rótulo e valor inicial dos campos depois dos parâmetros.
 fn campos_do_evento(f: &Ficha, opcao: Opcao) -> Vec<(&'static str, &'static str, &'static str)> {
     let [a, b, q, qs] = f.ids;
@@ -427,22 +454,38 @@ impl Modo for Probabilidade {
         if tecla != "compl" || !opcao.quantil() {
             return Some(Vec::new());
         }
-        let ids = ficha(&entrada.tecla)?.ids;
-        let (daqui, dali) = if opcao == Opcao::QuantilAte {
+        let f = ficha(&entrada.tecla)?;
+        let ids = f.ids;
+        let acima = opcao == Opcao::QuantilAcima;
+        let (daqui, dali) = if !acima {
             (ids[2], ids[3])
         } else {
             (ids[3], ids[2])
         };
-        let texto = entrada.campos.iter().find(|(id, _)| id == daqui);
-        let p = texto.and_then(|(_, texto)| ler_numero("", texto).ok());
+        let ler = |id: &str| {
+            let texto = entrada.campos.iter().find(|(campo, _)| campo == id);
+            texto.and_then(|(_, texto)| ler_numero("", texto).ok())
+        };
+        let p = ler(daqui);
         // Sem uma probabilidade não há o que levar, e o visor já diz o que falta.
         let Some(p) = p.filter(|p| *p > 0.0 && *p < 1.0) else {
             return Some(Vec::new());
         };
         let outra = diferenca(1.0, p);
         // 1 − 1e−20 não cabe num `f64`: iria virar 1, ou outro x.
-        ((diferenca(1.0, outra) / p - 1.0).abs() <= FOLGA_DA_TROCA)
-            .then(|| vec![(dali.to_owned(), para_campo(outra, TipoCampo::Numero))])
+        if (diferenca(1.0, outra) / p - 1.0).abs() > FOLGA_DA_TROCA {
+            return None;
+        }
+        let parametros: Option<Vec<f64>> = f.parametros.iter().map(|(id, ..)| ler(id)).collect();
+        let lei = parametros.and_then(|ps| Distribuicao::nova(f.id, &ps).ok());
+        let outra = match lei {
+            Some(d) if d.discreta() => outra_com_o_mesmo_k(&d, p, outra, acima)?,
+            _ => outra,
+        };
+        Some(vec![(
+            dali.to_owned(),
+            para_campo(outra, TipoCampo::Numero),
+        )])
     }
 
     fn acende(&self, tecla: &str, opcao: &str) -> bool {

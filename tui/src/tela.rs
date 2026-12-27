@@ -320,16 +320,36 @@ impl Terminal {
     }
 
     fn rodape(&self, buf: &mut Buffer, c: &Cores, area: Rect) {
-        let mut campos = vec![
+        // Só as teclas do modo que fazem alguma coisa agora.
+        let teclas = ["F9", "F10"].into_iter().zip(self.estado.modo().extras());
+        let extras: Vec<_> = teclas
+            .enumerate()
+            .filter(|(i, _)| self.estado.disponivel(Comando::Extra(*i)))
+            .map(|(_, (tecla, t))| (tecla, t.rotulo))
+            .collect();
+        let guarda = [
             ("Enter", frase("guarda", "save")),
             ("↓", frase("funções", "functions")),
+        ];
+        let modos = [
             ("F2", frase("modos", "modes")),
             ("F4", ""),
             ("F8", frase("copia", "copy")),
-            ("Ctrl+Q", frase("sai", "quit")),
         ];
-        let extras = self.estado.modo().extras().iter();
-        campos.extend(["F9", "F10"].into_iter().zip(extras.map(|t| t.rotulo)));
+        let sai = ("Ctrl+Q", frase("sai", "quit"));
+        // O que não cabe some a partir do fim. Em 80 colunas as teclas próprias do
+        // modo fazem mais falta que Enter e ↓, que valem em todos.
+        let mut campos = Vec::new();
+        if self.estado.modo().extras().is_empty() {
+            campos.extend(guarda);
+            campos.extend(modos);
+            campos.push(sai);
+        } else {
+            campos.extend(modos);
+            campos.extend(extras);
+            campos.push(sai);
+            campos.extend(guarda);
+        }
         campos.extend([
             ("F3", frase("tema", "theme")),
             ("F6", "MS"),

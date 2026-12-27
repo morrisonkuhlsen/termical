@@ -302,6 +302,43 @@ fn complemento_do_quantil_guarda_o_x() {
     assert!(e.resultado().is_err() && e.disponivel(compl));
 }
 
+/// Uma acumulada vai à memória, volta como quantil e troca de cauda: mesmo k.
+#[test]
+fn complemento_de_acumulada_da_memoria_guarda_o_k() {
+    usar(Idioma::Portugues);
+    let (compl, quantil) = (Comando::Extra(0), Comando::Extra(1));
+    let x = |e: &Estado| em_texto(&e.resultado().as_ref().unwrap().resultado);
+    let mut trocas = 0;
+    for id in ["Bin", "P", "Geo", "BN", "H"] {
+        let teclas = modos()[0].teclas().iter();
+        let conta = teclas.clone().position(|t| t.id == id).unwrap();
+        for (a, abaixo) in (0..40).flat_map(|a| [(a, false), (a, true)]) {
+            let mut e = Estado::novo(modos()).unwrap();
+            e.executa(Comando::Funcao(conta));
+            if abaixo {
+                e.executa(compl);
+            }
+            for c in a.to_string().chars() {
+                e.digita(c);
+            }
+            e.executa(Comando::GuardaMemoria);
+            e.executa(quantil);
+            e.executa(Comando::UsaMemoria);
+            // P = 0 ou 1 não é pergunta para o quantil.
+            if e.resultado().is_err() || !e.disponivel(compl) {
+                continue;
+            }
+            let antes = x(&e);
+            for _ in 0..4 {
+                e.executa(compl);
+                assert_eq!(x(&e), antes, "{id}, {a}, abaixo: {abaixo}");
+            }
+            trocas += 1;
+        }
+    }
+    assert!(trocas > 150, "{trocas}");
+}
+
 /// Um inteiro enorme e um número com expoente, vindos de outros modos.
 #[test]
 fn memoria_de_outro_modo_num_campo_de_probabilidade() {

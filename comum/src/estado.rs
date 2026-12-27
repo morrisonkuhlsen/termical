@@ -2,8 +2,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use nucleo::expressao::nomes_em_simbolos;
 use nucleo::formato::{numero, para_campo};
-use nucleo::idioma::{ingles, marca_decimal, separador};
+use nucleo::idioma::{frase, ingles, marca_decimal, separador};
 use nucleo::modo::{Acao, Campo, Entrada, Erro, Modo, Resultado, Saida, Tecla, TipoCampo};
 
 pub const LIMITE_NUMERO: usize = 12;
@@ -41,6 +42,13 @@ pub enum Comando {
     MostraAba(Aba),
     Restaura(usize),
     LimpaHistorico,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Copia {
+    Resultado,
+    /// Com a conta na frente: `C(5; 2) = 10`.
+    Conta,
 }
 
 /// Item do histórico: o que mostrar e o que é preciso para voltar a ele.
@@ -84,6 +92,8 @@ pub struct Estado {
     /// continua lá, para não sumir e voltar a cada dígito.
     com_grafico: bool,
     modo_do_resultado: usize,
+    /// O que foi copiado desde a última mudança.
+    copiado: Option<Copia>,
     pub menu: bool,
     pub painel: bool,
     aba: Aba,
@@ -124,6 +134,7 @@ impl Estado {
             resultado: Err(Erro(String::new())),
             com_grafico: false,
             modo_do_resultado: 0,
+            copiado: None,
             menu: false,
             painel: true,
             aba: Aba::Grafico,
@@ -244,6 +255,7 @@ impl Estado {
         if !self.disponivel(comando) {
             return;
         }
+        self.copiado = None;
         match comando {
             Comando::Digita(c) => {
                 self.digita(c);
@@ -278,6 +290,32 @@ impl Estado {
         }
     }
 
+    /// Texto para a área de transferência: o resultado e, no segundo pedido
+    /// seguido, a conta junto. `None` quando não há resultado.
+    pub fn copia(&mut self) -> Option<String> {
+        let saida = self.resultado.as_ref().ok()?;
+        let resultado = em_texto(&saida.resultado);
+        let (copiado, texto) = if self.copiado == Some(Copia::Resultado) {
+            let linha = saida.linha.trim_end_matches([' ', '=']);
+            (Copia::Conta, format!("{linha} = {resultado}"))
+        } else {
+            (Copia::Resultado, resultado)
+        };
+        self.copiado = Some(copiado);
+        Some(para_colar(&texto))
+    }
+
+    /// Confirmação da última cópia, até a próxima mudança.
+    pub fn aviso_de_copia(&self) -> Option<&'static str> {
+        Some(match self.copiado? {
+            Copia::Resultado => frase(
+                "Resultado copiado. F8 de novo copia com a conta",
+                "Result copied. F8 again copies it with the expression",
+            ),
+            Copia::Conta => frase("Conta e resultado copiados", "Expression and result copied"),
+        })
+    }
+
     fn valor_do_resultado(&self) -> Option<f64> {
         match &self.resultado {
             Ok(Saida {
@@ -291,6 +329,7 @@ impl Estado {
     /// Escreve um caractere do teclado, físico ou da tela. Devolve se ele serve
     /// no campo ativo.
     pub fn digita(&mut self, c: char) -> bool {
+        self.copiado = None;
         match self.tipo() {
             None => false,
             Some(TipoCampo::Numero) => self.digita_numero(c),
@@ -357,7 +396,8 @@ impl Estado {
         } else {
             self.valor(self.ativo)
         };
-        let novo = format!("{base}{texto}");
+        // `sqrt` vira `√` assim que a palavra se completa.
+        let novo = nomes_em_simbolos(&format!("{base}{texto}"));
         if novo.chars().count() <= LIMITE_TEXTO {
             self.escreve(novo);
         }
@@ -562,6 +602,11 @@ impl Estado {
 
 pub const ALGARISMOS_INTERVALO: usize = 7;
 pub const ALGARISMOS_MATRIZ: usize = 4;
+
+/// Com o sinal de menos do teclado, que planilhas e programas entendem.
+pub fn para_colar(texto: &str) -> String {
+    texto.replace('−', "-")
+}
 
 /// Resultado numa linha só.
 pub fn em_texto(resultado: &Resultado) -> String {

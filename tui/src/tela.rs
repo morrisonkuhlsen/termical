@@ -7,7 +7,7 @@ use nucleo::modo::{Resultado, Saida};
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::Span;
 use ratatui::widgets::{Clear, Widget};
 
@@ -325,10 +325,11 @@ impl Terminal {
             ("↓", frase("funções", "functions")),
             ("F2", frase("modos", "modes")),
             ("F4", ""),
+            ("F8", frase("copia", "copy")),
             ("Ctrl+Q", frase("sai", "quit")),
         ];
         let extras = self.estado.modo().extras().iter();
-        campos.extend(["F8", "F9"].into_iter().zip(extras.map(|t| t.rotulo)));
+        campos.extend(["F9", "F10"].into_iter().zip(extras.map(|t| t.rotulo)));
         campos.extend([
             ("F3", frase("tema", "theme")),
             ("F6", "MS"),
@@ -364,6 +365,14 @@ impl Terminal {
             Aba::Passos => frase("passos", "steps"),
             Aba::Historico => frase("histórico", "history"),
         };
+        if let Some(aviso) = self.estado.aviso_de_copia() {
+            let onde = Rect {
+                x: area.x + MARGEM,
+                width: area.width - 2 * MARGEM,
+                ..area
+            };
+            return escreve(buf, onde, aviso, Style::new().fg(c.destaque));
+        }
         let mut x = area.x + MARGEM;
         for (tecla, faz) in dicas {
             let faz = if *tecla == "F4" { &f4 } else { faz };
@@ -522,7 +531,7 @@ impl Terminal {
             } else if self.estado.disponivel(comando) {
                 Style::new().fg(c.texto)
             } else {
-                Style::new().fg(c.secundario).add_modifier(Modifier::DIM)
+                c.apagada
             };
             escreve(buf, onde, &texto, estilo);
             self.alvos.push((onde, Alvo::Comando(comando)));
@@ -569,7 +578,7 @@ impl Terminal {
             };
             let ligado = self.estado.disponivel(comando);
             let estilo = match (comando, ligado) {
-                (_, false) => Style::new().fg(c.secundario).add_modifier(Modifier::DIM),
+                (_, false) => c.apagada,
                 (Comando::Iguala, _) => Style::new().fg(c.sobre_destaque).bg(c.destaque).bold(),
                 _ if acesa => Style::new().fg(c.destaque).bold(),
                 (Comando::Digita(_) | Comando::TrocaSinal, _) => Style::new().fg(c.texto).bold(),

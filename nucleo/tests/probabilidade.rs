@@ -208,6 +208,24 @@ fn caudas_somam_um_e_nao_descem() {
     }
 }
 
+/// No centro de uma lei simétrica as duas caudas são 0,5 exato. O quantil só cai
+/// bem ali em alguns sistemas, então o teste de cima pode não passar por aqui.
+#[test]
+fn centro_da_beta_simetrica_e_meio() {
+    for forma in [0.1, 0.5, 1.0, 1.5, 7.0, 200.0, 5e5] {
+        let f = Distribuicao::nova("F", &[2.0 * forma, 2.0 * forma])
+            .unwrap()
+            .caudas(1.0)
+            .unwrap();
+        assert_eq!((f.ate, f.acima), (0.5, 0.5), "F, {forma}");
+        let beta = Distribuicao::nova("B", &[forma, forma])
+            .unwrap()
+            .caudas(0.5)
+            .unwrap();
+        assert_eq!((beta.ate, beta.acima), (0.5, 0.5), "beta, {forma}");
+    }
+}
+
 /// A acumulada é a integral da densidade: Simpson entre quantis do miolo.
 #[test]
 fn densidade_integra_na_acumulada() {

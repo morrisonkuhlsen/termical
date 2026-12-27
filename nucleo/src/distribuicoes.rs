@@ -405,6 +405,14 @@ fn cauda_beta(a: f64, b: f64, x: f64, y: f64, baixo: bool) -> Result<f64, Erro> 
 }
 
 fn beta(a: f64, b: f64, x: f64, y: f64) -> Result<Caudas, Erro> {
+    // O centro da lei simétrica (DLMF 8.17.4). Pela fração, cada cauda erraria no
+    // 16º algarismo para o mesmo lado, e a soma passaria de 1.
+    if a == b && x == y {
+        return Ok(Caudas {
+            ate: 0.5,
+            acima: 0.5,
+        });
+    }
     caudas_de((a + b) * x < a, |baixo| cauda_beta(a, b, x, y, baixo))
 }
 

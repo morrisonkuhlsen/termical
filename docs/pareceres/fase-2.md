@@ -109,3 +109,35 @@ Observações, sem defeito: com p de mais de 12 casas (só por MR), o quantil di
 - F, χ², Gama e Beta com parâmetros perto de 1.000.000 foram conferidas sobretudo pelo R, em precisão dupla.
 - O que veio de origin/main além dos conflitos (modo direto, binários, Sixel, cor do terminal): não é da fase 2, e só rodei os testes.
 - Windows e macOS.
+
+## Adendo
+
+**Aprovado.** Revi `0c0d12f` (centro da beta e da F, já no `main` por `410565e`) e `3ebf15a` (`git diff 410565e 3ebf15a`: `1−P` nas discretas, rodapé e comentário). Não achei número errado nem regra violada. Os defeitos 1, 6 e 7 do parecer estão corrigidos; 2, 3, 4 e 5 continuam. Há um defeito novo, baixo.
+
+### Provas
+
+- `./scripts/verificar.sh 2` em `3ebf15a`: seis etapas `ok`, "tudo certo". Desde `7503c34`, dos arquivos protegidos só `FASE` mudou, de 1 para 2, no commit `410565e`, que veio depois do parecer.
+- **O k não muda.** Sorteei 1,23 milhão de trocas nas cinco discretas, nas duas direções, em português e inglês, com n, λ e N até 1.000.000 e p até 1e−6. Os p eram acumuladas, vizinhas a até 3 e a até 200 ulp, contas perto de uma acumulada, valores soltos e digitados. Quando a tecla estava acesa, o k não mudou nenhuma vez, nem em 12 idas e voltas seguidas. O sorteio que dava 189 trocas erradas em 737 agora dá 0 em 737. Mais 189 mil casos pelo `Estado`, nas 15 leis, também não mudaram o k.
+- **A probabilidade levada é o complemento.** |p + levada − 1| não passou de 4,4e−16, os 2 ulp prometidos. Contra a outra cauda calculada no R, em 778 acumuladas de 8 leis, a diferença máxima foi 4e−15, na Poi(250000), e o k do quantil foi sempre o da acumulada.
+- **Idas e voltas.** Nas discretas, p volta com desvio de até 4,4e−16. A deriva de até 3e−14 em 20 mil trocas, já vista antes, continua e não aparece no visor.
+- **O argumento do autor está certo, e a minha sugestão estava errada.** Com folga de 2,2e−16 também na cauda pedida, P(X > x) = 1e−20 na Poi(4) daria k = 29. O certo, pelo R, é 34.
+- **Custo.** `leva` leva até 0,22 ms no pior caso (Poi(1000000)), com mediana de 0,02 ms nas leis grandes, em versão otimizada. `disponivel` na Hiper(1000000; 500000; 500000) leva 0,14 ms. São poucas chamadas por desenho, contra 16 ms de um quadro a 60 Hz: não atrapalha.
+- **Centro simétrico.** `a == b && x == y` só vale no centro, e ali a resposta é 0,5. Em 64.800 pontos a até 40 ulp do centro, F e Beta, 827 x vizinhos também dão 0,5 porque a conversão de x arredonda para o centro; o erro é da ordem de 1e−16, e nenhum algarismo do visor muda. Na binomial e na binomial negativa a condição pede p = 0,5 e k no meio, onde 0,5 é exato: conferi 13 casos. A t não passa por `beta`.
+- **Rodapé.** Vi em 100, 80, 60, 40 e 34 colunas, em português e inglês, nas três abas. Com `1−P` apagada (a…b), vi em 120, 80, 60 e 40. F9 e F10 aparecem a partir de 60 colunas, e F9 some quando `1−P` apaga. Nenhuma dica sai cortada.
+
+### Defeito
+
+**8. Baixa: em alguns casos `1−P` funciona uma vez e apaga na volta.** `nucleo/src/modos/probabilidade.rs`, em `leva`, no teste de `FOLGA_DA_TROCA`.
+Poi(4), `≤`, a = 16, MS, `P→x`, MR: P(X ≤ x) = 0,999998867168471, x = 16. `1−P` leva a P(X > x) = 1,13283152916981e−6, x = 16, e a tecla apaga. A cauda levada tem mais algarismos do que 1 − p guarda, e o teste de 1e−11 vem antes da procura do k, embora a volta pedisse o mesmo 16. Nada fica errado, e a tecla `≤` traz de volta o valor anterior. Com os parâmetros iniciais e a de 0 a 59, foram 25 de 352. No sorteio, 1,6% das acumuladas acima de 1e−5.
+
+### Observações
+
+- A tecla também apaga quando nem 1 − p nem a cauda direta guardam o k. Com p digitado, não aconteceu nenhuma vez. Com acumuladas, foram 21 em 177 mil; com contas a menos de 1e−9 de uma acumulada, 283 em 181 mil; com vizinhas a até 200 ulp, 4%. Apagar é melhor que mudar o k, mas a pessoa não fica sabendo o motivo: é o defeito 2.
+- Em 80 colunas, em Probabilidade, saem `Enter guarda` (em inglês, só na aba Passo a passo) e `↓ funções`. O `=` da tela, clicável, e o README cobrem o Enter; o ↓ só está no README. A escolha está comentada no código e me parece razoável. Em 60 colunas pode sair `Ctrl+Q sai`; em 40, saem também F9 e F10.
+
+### Não conferido
+
+- Windows: a soma de 1 + 1,1e−15 que motivou `0c0d12f` não aparece aqui. Se lá o quantil cair a poucos ulp de 1, e não em 1, o atalho não pega; perto do centro vi somas a até 1,3e−15 de 1.
+- A janela, ao vivo ou em retrato: nela só mudou um comentário.
+- O tempo de um desenho inteiro e o custo em versão de depuração.
+- `1−P` apagada por p pequeno demais, no rodapé: vi só com a…b. O código é o mesmo.

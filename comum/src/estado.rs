@@ -296,8 +296,8 @@ impl Estado {
         let saida = self.resultado.as_ref().ok()?;
         let resultado = em_texto(&saida.resultado);
         let (copiado, texto) = if self.copiado == Some(Copia::Resultado) {
-            let linha = saida.linha.trim_end_matches([' ', '=']);
-            (Copia::Conta, format!("{linha} = {resultado}"))
+            let conta = self.modo().conta_copiada(&saida.linha, &resultado);
+            (Copia::Conta, conta)
         } else {
             (Copia::Resultado, resultado)
         };

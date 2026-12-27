@@ -17,6 +17,8 @@ const ALGARISMOS_DIGITADOS: usize = 15;
 const ALGARISMOS_PARCELA: usize = 12;
 /// Abaixo disto o `f64` começa a perder algarismos: o visor diz só que é menor.
 const MENOR_EXATO: f64 = 1e-307;
+/// Entre a conta e a lei de X, na linha acima do resultado.
+const LEI: &str = ", X ~ ";
 /// Até esta quantidade, os valores e as parcelas são escritos um a um.
 const POUCOS: f64 = 5.0;
 
@@ -377,6 +379,20 @@ impl Modo for Probabilidade {
             .collect()
     }
 
+    /// A lei vem antes: no fim, `X ~ N(0; 1) = 0,025` igualaria a lei ao número.
+    fn conta_copiada(&self, linha: &str, resultado: &str) -> String {
+        let (conta, lei) = linha.rsplit_once(LEI).unwrap_or((linha, ""));
+        // Só o quantil já traz um `=`: ali o resultado é o x.
+        let fim = if conta.contains(" = ") {
+            format!("{} x = {resultado}", separador())
+        } else if resultado.starts_with('<') {
+            format!(" {resultado}")
+        } else {
+            format!(" = {resultado}")
+        };
+        format!("X ~ {lei}: {conta}{fim}")
+    }
+
     fn campo_inicial(&self, tecla: &str, _opcao: &str) -> usize {
         ficha(tecla).map_or(0, |f| f.parametros.len())
     }
@@ -601,7 +617,7 @@ impl Lei {
         )];
         fatos.extend(self.fatos());
         Ok(Saida {
-            linha: format!("{}, X ~ {}", escrever(evento), self.nome),
+            linha: format!("{}{LEI}{}", escrever(evento), self.nome),
             resultado: Resultado::Numero {
                 texto: probabilidade(chance.p, faixa.is_some()),
                 valor: (!sumiu).then_some(chance.p),
@@ -643,7 +659,7 @@ impl Lei {
         fatos.extend(self.fatos());
         let sinal = if acima { '>' } else { '≤' };
         Ok(Saida {
-            linha: format!("P(X {sinal} x) = {}, X ~ {}", n(p), self.nome),
+            linha: format!("P(X {sinal} x) = {}{LEI}{}", n(p), self.nome),
             resultado: Resultado::Numero {
                 texto: r(x),
                 valor: Some(x),

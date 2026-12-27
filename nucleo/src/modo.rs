@@ -167,6 +167,11 @@ pub trait Modo {
     fn acende(&self, _tecla: &str, _opcao: &str) -> bool {
         false
     }
+    /// A conta com o resultado, numa linha só, para copiar. `linha` é a de
+    /// [`Saida`].
+    fn conta_copiada(&self, linha: &str, resultado: &str) -> String {
+        format!("{} = {resultado}", linha.trim_end_matches([' ', '=']))
+    }
     /// # Errors
     /// Devolve [`Erro`] quando a entrada não permite o cálculo.
     fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro>;

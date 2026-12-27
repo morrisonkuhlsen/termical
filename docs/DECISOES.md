@@ -42,6 +42,7 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 2. Média da F com ν₂ ≤ 2 é "infinita" e o desvio "não existe"; desvio da t com 1 < ν ≤ 2 e da F com 2 < ν₂ ≤ 4 é "infinito".
 - Fase 2. O quantil discreto tem folga de 64 ulp, como o R, para que p igual a uma acumulada devolva aquele k. Se p tem mais de 12 casas, é tomado por resultado de conta e a folga aumenta.
 - Fase 2. Copiar do visor uma acumulada e pedir o quantil pode dar o k seguinte: na Bin(20; 0,5), 0,411901474 foi arredondado para cima de P(X ≤ 9), e o menor k que atende é mesmo 10. O ESPEC manda, e o passo mostra os algarismos que explicam.
+- Fase 2. Na cópia da conta a lei vem antes, `X ~ N(0; 1): P(X > 1,96) = 0,025`: no fim, a lei pareceria igual ao resultado.
 - Fase 2. Restaurar uma conta do histórico só mexe nos campos dela, não nos das outras distribuições.
 - Fase 2. Os limites dos parâmetros estão no topo de `distribuicoes.rs`: são a faixa em que a precisão foi medida.
 - Fase 2. No gráfico, a cauda longa é cortada e a densidade infinita para na altura que tem a 1% da largura. Acima de 120 valores, aparece um k a cada tantos, com a altura certa.

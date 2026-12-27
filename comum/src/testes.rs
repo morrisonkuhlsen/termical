@@ -212,6 +212,40 @@ fn aba_do_grafico_some_e_volta() {
     assert_eq!((e.aba(), e.com_grafico()), (Aba::Grafico, true));
 }
 
+/// A lei não pode parecer igual ao resultado, nem sair `= <`.
+#[test]
+fn copia_de_probabilidade() {
+    let copia = |valor: &str, extras: &[usize]| {
+        let mut e = Estado::novo(modos()).unwrap();
+        assert_eq!(e.modo().id(), "prob");
+        for i in extras {
+            e.executa(Comando::Extra(*i));
+        }
+        e.executa(Comando::Limpa);
+        for c in valor.chars() {
+            e.digita(c);
+        }
+        (e.copia().unwrap(), e.copia().unwrap())
+    };
+    usar(Idioma::Portugues);
+    for (valor, extras, esperado) in [
+        ("1,96", &[][..], "X ~ N(0; 1): P(X > 1,96) = {}"),
+        ("1,96", &[0], "X ~ N(0; 1): P(X ≤ 1,96) = {}"),
+        ("0,05", &[1], "X ~ N(0; 1): P(X > x) = 0,05; x = {}"),
+        ("40", &[], "X ~ N(0; 1): P(X > 40) {}"),
+    ] {
+        let (resultado, conta) = copia(valor, extras);
+        assert_eq!(conta, esperado.replace("{}", &resultado));
+        assert_eq!(resultado.starts_with('<'), valor == "40", "{resultado}");
+    }
+    usar(Idioma::Ingles);
+    let (resultado, conta) = copia("0.05", &[1]);
+    assert_eq!(
+        conta,
+        format!("X ~ N(0, 1): P(X > x) = 0.05, x = {resultado}")
+    );
+}
+
 /// Um inteiro enorme e um número com expoente, vindos de outros modos.
 #[test]
 fn memoria_de_outro_modo_num_campo_de_probabilidade() {

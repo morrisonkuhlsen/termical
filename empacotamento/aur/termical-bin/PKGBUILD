@@ -1,0 +1,20 @@
+# Maintainer: Morrison Kühlsen <https://github.com/morrisonkuhlsen>
+pkgname=termical-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Statistics and probability calculator for the terminal'
+arch=('x86_64' 'aarch64')
+url='https://github.com/morrisonkuhlsen/termical'
+license=('MIT')
+provides=('termical')
+conflicts=('termical')
+options=('!strip' '!debug')
+source_x86_64=("termical-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/termical-x86_64-unknown-linux-musl.tar.gz")
+source_aarch64=("termical-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/termical-aarch64-unknown-linux-musl.tar.gz")
+sha256sums_x86_64=('f705dc68db73106bf97c9f677245b9782d58ed6c56ea3e129fd66fc1c3a71cde')
+sha256sums_aarch64=('dc45446786c4362d9ff7eb7abb0ad3750c5692e18aa910d5b0d4688855241657')
+
+package() {
+  install -Dm755 termical "$pkgdir/usr/bin/termical"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

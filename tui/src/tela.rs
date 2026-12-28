@@ -327,8 +327,16 @@ impl Terminal {
             .filter(|(i, _)| self.estado.disponivel(Comando::Extra(*i)))
             .map(|(_, (tecla, t))| (tecla, t.rotulo))
             .collect();
+        let tabela = self.estado.tem_tabela();
         let guarda = [
-            ("Enter", frase("guarda", "save")),
+            (
+                "Enter",
+                if tabela {
+                    frase("inclui", "add")
+                } else {
+                    frase("guarda", "save")
+                },
+            ),
             ("↓", frase("funções", "functions")),
         ];
         let modos = [
@@ -342,6 +350,9 @@ impl Terminal {
         let mut campos = Vec::new();
         if self.estado.modo().extras().is_empty() {
             campos.extend(guarda);
+            if tabela && self.estado.disponivel(self.estado.tira_a_ultima()) {
+                campos.push(("F9", frase("tira", "remove")));
+            }
             campos.extend(modos);
             campos.push(sai);
         } else {
@@ -370,6 +381,11 @@ impl Terminal {
                 ("Esc", frase("sai", "quit")),
                 ("Del", frase("apaga tudo", "clear all")),
             ],
+            Foco::Valores(_) => &[
+                ("Enter", frase("corrige", "correct")),
+                ("Del", frase("tira", "remove")),
+                ("Esc", frase("sai", "quit")),
+            ],
             Foco::Menu(_) => &[
                 ("Enter", frase("abre", "open")),
                 ("↑ ↓", frase("anda", "move")),
@@ -378,12 +394,13 @@ impl Terminal {
         };
         let f4 = match self.proxima_aba() {
             _ if !self.painel_cabe && !self.painel_cheio => frase("painel", "panel"),
-            _ if self.painel_cheio && self.estado.aba() == Aba::Historico => {
+            _ if self.painel_cheio && self.estado.aba() == self.estado.ultima_aba() => {
                 frase("calculadora", "calculator")
             }
             Aba::Grafico => frase("gráfico", "graph"),
             Aba::Passos => frase("passos", "steps"),
             Aba::Historico => frase("histórico", "history"),
+            Aba::Valores => frase("valores", "values"),
         };
         if let Some(aviso) = self.estado.aviso_de_copia() {
             let onde = Rect {
@@ -587,6 +604,17 @@ impl Terminal {
                 (tecla.rotulo.to_owned(), Comando::Extra(n))
             });
             let acesa = extra.is_some_and(|(_, tecla)| self.estado.acesa(tecla));
+            // Com tabela, `=` inclui, e tirar a última linha toma o lugar de MR.
+            let (rotulo, comando) = match comando {
+                Comando::UsaMemoria if self.estado.tem_tabela() => (
+                    frase("Tirar", "Remove").to_owned(),
+                    self.estado.tira_a_ultima(),
+                ),
+                Comando::Iguala if self.estado.tem_tabela() => {
+                    (frase("Incluir", "Add").to_owned(), comando)
+                }
+                _ => (rotulo, comando),
+            };
             let i = i as u16;
             let igual = comando == Comando::Iguala;
             // A tecla inteira responde ao clique, e não só o caractere.
@@ -620,7 +648,11 @@ impl Terminal {
         let mut abas = vec![
             (Aba::Grafico, frase("Gráfico", "Graph")),
             (Aba::Passos, frase("Passo a passo", "Step by step")),
-            (Aba::Historico, frase("Histórico", "History")),
+            if self.estado.tem_tabela() {
+                (Aba::Valores, frase("Valores", "Values"))
+            } else {
+                (Aba::Historico, frase("Histórico", "History"))
+            },
         ];
         abas.retain(|(aba, _)| *aba != Aba::Grafico || self.estado.com_grafico());
         let nomes: usize = abas.iter().map(|(_, nome)| largura(nome)).sum();
@@ -656,6 +688,7 @@ impl Terminal {
         let maximo = usize::from(dentro.width);
         let linhas = match (self.estado.aba(), self.estado.resultado()) {
             (Aba::Historico, _) => self.historico(c, maximo),
+            (Aba::Valores, _) => self.valores(c, maximo),
             (_, Err(e)) => {
                 let linhas = quebra(&e.0, maximo).into_iter();
                 let trecho = |l| Trecho {
@@ -671,6 +704,15 @@ impl Terminal {
         if let Foco::Historico(i) = self.foco {
             let (de, ate) = (i * LINHAS_HISTORICO, (i + 1) * LINHAS_HISTORICO - 1);
             self.rolagem = self.rolagem.min(de).max(ate.saturating_sub(altura));
+        }
+        if let Foco::Valores(i) = self.foco {
+            // As linhas da tabela vêm antes da última, que é a de limpar.
+            let n = self.estado.tabela().len();
+            let onde = (linhas.len() + i).saturating_sub(n + 2);
+            self.rolagem = self
+                .rolagem
+                .min(onde)
+                .max((onde + 1).saturating_sub(altura));
         }
         self.rolagem = self.rolagem.min(linhas.len().saturating_sub(altura));
         let resto = linhas.len() - self.rolagem;
@@ -825,6 +867,71 @@ impl Terminal {
                 frase("Limpar histórico", "Clear history").to_owned(),
                 c.secundario,
                 Some(Comando::LimpaHistorico),
+            )
+        });
+        linhas
+    }
+
+    /// A tabela, com uma coluna por campo. Apertar uma linha a devolve aos campos.
+    fn valores(&self, c: &Cores, maximo: usize) -> Vec<Trecho> {
+        let simples = |texto: String, cor, alvo| Trecho {
+            partes: vec![(texto, Style::new().fg(cor))],
+            a_direita: false,
+            alvo,
+        };
+        let tabela = self.estado.tabela();
+        let aviso = if self.estado.com_exemplo() {
+            frase(
+                "Exemplo. A primeira linha incluída toma o lugar dele.",
+                "Example. The first row you add replaces it.",
+            )
+        } else if tabela.is_empty() {
+            frase(
+                "Preencha os campos e aperte Enter.",
+                "Fill in the fields and press Enter.",
+            )
+        } else {
+            frase(
+                "Clique numa linha para corrigir.",
+                "Click a row to correct it.",
+            )
+        };
+        let mut linhas: Vec<Trecho> = quebra(aviso, maximo)
+            .into_iter()
+            .map(|l| simples(l, c.secundario, None))
+            .collect();
+        linhas.push(simples(String::new(), c.texto, None));
+        if tabela.is_empty() {
+            return linhas;
+        }
+        let rotulos: Vec<&str> = self.estado.campos().iter().map(|c| &*c.rotulo).collect();
+        let coluna = maximo.saturating_sub(2) / rotulos.len().max(1);
+        let monta = |celulas: &[&str]| -> String {
+            let celula = |t: &&str| {
+                let t = corta(t, coluna.saturating_sub(1), 1).concat();
+                format!("{t:>coluna$}")
+            };
+            celulas.iter().map(celula).collect()
+        };
+        linhas.push(simples(
+            format!("  {}", monta(&rotulos)),
+            c.secundario,
+            None,
+        ));
+        for (i, celulas) in tabela.iter().enumerate() {
+            let escolhida = self.foco == Foco::Valores(i);
+            let marca = if escolhida { "┃ " } else { "  " };
+            let cor = if escolhida { c.destaque } else { c.texto };
+            let texto = format!("{marca}{}", monta(celulas));
+            linhas.push(simples(texto, cor, Some(Comando::Edita(i))));
+        }
+        linhas.push(simples(String::new(), c.texto, None));
+        linhas.push(Trecho {
+            a_direita: true,
+            ..simples(
+                frase("Limpar tabela", "Clear table").to_owned(),
+                c.secundario,
+                Some(Comando::LimpaTabela),
             )
         });
         linhas

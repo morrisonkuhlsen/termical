@@ -33,6 +33,12 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. CR(0;0) = 1 e CR(0;k) = 0 para k > 0; permutação circular pede n ≥ 1.
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
+- Fase 3. Modo com tabela: os campos são a linha nova, `=` vira `Incluir` e não guarda no histórico, `Tirar` toma o lugar de MR, e a aba Valores o do Histórico, como no protótipo. No terminal, F7 continua sendo MR e F9 tira a última linha.
+- Fase 3. Enter com P(x) ainda vazio leva a P(x) em vez de reclamar: x, Enter, P(x), Enter inclui uma linha. Apertar uma linha da tabela a tira e a devolve aos campos, para corrigir. Se já havia uma linha nos campos, ela entra antes na tabela; se não puder entrar, a troca é recusada, para nada sumir sem aviso.
+- Fase 3. O modo abre com uma tabela de exemplo, para abrir com um resultado, e a primeira linha incluída toma o lugar dela, como o primeiro dígito num campo.
+- Fase 3. As P(x) têm de somar exatamente 1 nos decimais digitados: 0,333 três vezes é recusado, com o que falta. Escolha do Dante. Com valor de mais de 12 casas, que veio da memória, aceita 1e−12 de diferença e divide pela soma.
+- Fase 3. x repetido se junta antes da conta: sem isso a entropia dependeria de como a tabela foi digitada.
+- Fase 3. O gráfico da tabela só existe com x inteiros e até 120 de distância, porque as barras têm todas o mesmo passo. Com x fracionário a aba some.
 - Fase 3. As contas de Eventos saem em fração exata, dos decimais digitados: em `f64`, 0,3 · 0,3 não é 0,09, e "independentes?" responderia Não. Só "pelo menos um" fica em `f64`, por `ln_1p` e `exp_m1`.
 - Fase 3. Valor com mais de 12 casas veio da memória e chega arredondado. Aí, e só aí, a comparação aceita diferença relativa de 1e−12: P(A) = P(B) = 1/3 e P(A∩B) = 1/9 são independentes.
 - Fase 3. A tecla `Indep.` também recusa valores impossíveis juntos, como a união, em vez de responder Não. O protótipo não conferia.

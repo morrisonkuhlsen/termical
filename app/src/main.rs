@@ -227,6 +227,9 @@ impl Calculadora {
                 | Comando::EscolheModo(_)
                 | Comando::Restaura(_)
                 | Comando::LimpaHistorico
+                | Comando::Tira(_)
+                | Comando::Edita(_)
+                | Comando::LimpaTabela
                 | Comando::AlternaMenu
         );
         let no_campo = self.com_foco(ctx).is_none_or(|b| b.grupo == Grupo::Campos);

@@ -933,3 +933,102 @@ fn rodape_mostra_as_teclas_do_modo_em_80_colunas() {
     t.exige("Enter guarda");
     assert!(!t.mostra("F9") && !t.mostra("F10"));
 }
+
+fn no_modo(id: &str, colunas: u16, linhas: u16) -> Tela {
+    let mut tela = Tela::com(modos(), colunas, linhas);
+    let i = tela.c.estado.modos().iter().position(|m| m.id() == id);
+    tela.c.executa(Comando::EscolheModo(i.unwrap()));
+    tela.desenha();
+    tela
+}
+
+/// Só com o teclado: monta, corrige e tira linhas da tabela.
+#[test]
+fn tabela_pelo_teclado() {
+    let mut t = no_modo("va", 110, 34);
+    t.exige("Enter inclui");
+    t.exige("F9 tira");
+    t.exige("Incluir");
+    t.digita("2");
+    t.tecla(KeyCode::Enter);
+    t.digita("0,5");
+    t.tecla(KeyCode::Enter);
+    t.exige("falta 0,5 para dar 1");
+    t.digita("4");
+    t.tecla(KeyCode::Enter);
+    t.digita("0,5");
+    t.tecla(KeyCode::Enter);
+    t.exige("Clique numa linha para corrigir.");
+    assert_eq!(
+        em_texto(&t.c.estado.resultado().as_ref().unwrap().resultado),
+        "3"
+    );
+    // F4 dá a volta: gráfico, passos e valores, já com uma linha escolhida.
+    t.tecla(KeyCode::F(4));
+    t.tecla(KeyCode::F(4));
+    t.tecla(KeyCode::F(4));
+    assert_eq!(
+        (t.c.estado.aba(), t.c.foco),
+        (Aba::Valores, Foco::Valores(0))
+    );
+    t.exige("Enter corrige");
+    t.tecla(KeyCode::Down);
+    t.tecla(KeyCode::Down);
+    assert_eq!(t.c.foco, Foco::Valores(1));
+    t.tecla(KeyCode::Enter);
+    assert_eq!((t.c.foco, t.c.estado.valor(0)), (Foco::Campos, "4"));
+    assert_eq!(t.c.estado.tabela(), [["2", "0,5"]]);
+    t.tecla(KeyCode::F(9));
+    assert!(t.c.estado.tabela().is_empty());
+    assert!(!t.mostra("F9 tira"));
+    t.exige("Preencha os campos e aperte Enter.");
+}
+
+#[test]
+fn tabela_com_del_e_com_o_mouse() {
+    let mut t = no_modo("va", 110, 34);
+    t.tecla(KeyCode::F(4));
+    t.tecla(KeyCode::F(4));
+    assert_eq!(t.c.foco, Foco::Valores(0));
+    for restam in (0..4).rev() {
+        t.tecla(KeyCode::Delete);
+        assert_eq!(t.c.estado.tabela().len(), restam);
+    }
+    assert_eq!(t.c.foco, Foco::Campos);
+    let mut t = no_modo("va", 110, 34);
+    t.clica("Valores");
+    t.clica("Tirar");
+    assert_eq!(t.c.estado.tabela().len(), 3);
+    t.clica("0,3");
+    assert_eq!((t.c.estado.valor(0), t.c.estado.tabela().len()), ("1", 2));
+    // Outra linha em seguida: a primeira volta à tabela.
+    t.clica("0,4");
+    assert_eq!((t.c.estado.valor(0), t.c.estado.tabela().len()), ("2", 2));
+    t.clica("Limpar tabela");
+    assert!(t.c.estado.tabela().is_empty());
+}
+
+/// Numa tabela maior que o painel, a linha escolhida está sempre à vista.
+#[test]
+fn tabela_comprida_rola_com_a_escolhida() {
+    let mut t = no_modo("va", 60, 24);
+    for x in 10..60 {
+        t.digita(&x.to_string());
+        t.tecla(KeyCode::Enter);
+        t.digita("0,02");
+        t.tecla(KeyCode::Enter);
+    }
+    while t.c.foco != Foco::Valores(0) {
+        t.tecla(KeyCode::F(4));
+    }
+    for x in 10..60 {
+        assert!(
+            t.linhas()
+                .iter()
+                .any(|l| l.contains('┃') && l.contains(&format!(" {x} "))),
+            "{x}\n{}",
+            t.linhas().join("\n")
+        );
+        t.tecla(KeyCode::Down);
+    }
+}

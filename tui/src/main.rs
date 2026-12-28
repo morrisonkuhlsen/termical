@@ -37,6 +37,8 @@ enum Foco {
     /// Posição entre as funções visíveis.
     Funcoes(usize),
     Historico(usize),
+    /// Linha escolhida da tabela.
+    Valores(usize),
     Menu(usize),
 }
 
@@ -175,7 +177,7 @@ impl Terminal {
             _ => Foco::Campos,
         };
         if let Some(Alvo::Comando(comando)) = alvo {
-            if matches!(comando, Comando::Restaura(_)) {
+            if matches!(comando, Comando::Restaura(_) | Comando::Edita(_)) {
                 self.painel_cheio = false;
             }
             self.executa(comando);
@@ -209,6 +211,9 @@ impl Terminal {
             KeyCode::F(6) => self.executa(Comando::GuardaMemoria),
             KeyCode::F(7) => self.executa(Comando::UsaMemoria),
             KeyCode::F(8) => self.copiar = self.estado.copia(),
+            KeyCode::F(9) if self.estado.tem_tabela() => {
+                self.campo(self.estado.tira_a_ultima());
+            }
             KeyCode::F(9) => self.campo(Comando::Extra(0)),
             KeyCode::F(10) => self.campo(Comando::Extra(1)),
             KeyCode::Tab => self.campo(Comando::ProximoCampo),
@@ -223,6 +228,16 @@ impl Terminal {
             KeyCode::Backspace => self.campo(Comando::Apaga),
             KeyCode::Delete if matches!(self.foco, Foco::Historico(_)) => {
                 self.campo(Comando::LimpaHistorico);
+            }
+            KeyCode::Delete if matches!(self.foco, Foco::Valores(_)) => {
+                if let Foco::Valores(i) = self.foco {
+                    self.executa(Comando::Tira(i));
+                    let restam = self.estado.tabela().len();
+                    self.foco = match restam.checked_sub(1) {
+                        Some(ultima) => Foco::Valores(i.min(ultima)),
+                        None => Foco::Campos,
+                    };
+                }
             }
             KeyCode::Delete => self.campo(Comando::Limpa),
             code => self.anda_ou_entra(code),
@@ -284,6 +299,18 @@ impl Terminal {
                     _ => {}
                 }
             }
+            Foco::Valores(i) => {
+                let ultima = self.estado.tabela().len().saturating_sub(1);
+                match code {
+                    KeyCode::Up => self.foco = Foco::Valores(i.saturating_sub(1)),
+                    KeyCode::Down => self.foco = Foco::Valores((i + 1).min(ultima)),
+                    KeyCode::Enter => {
+                        self.painel_cheio = false;
+                        self.campo(Comando::Edita(i));
+                    }
+                    _ => {}
+                }
+            }
             Foco::Menu(i) => {
                 let ultimo = self.estado.modos().len().saturating_sub(1);
                 match code {
@@ -300,9 +327,9 @@ impl Terminal {
     fn proxima_aba(&self) -> Aba {
         match self.estado.aba() {
             Aba::Grafico => Aba::Passos,
-            Aba::Passos => Aba::Historico,
-            Aba::Historico if self.estado.com_grafico() => Aba::Grafico,
-            Aba::Historico => Aba::Passos,
+            Aba::Passos => self.estado.ultima_aba(),
+            Aba::Historico | Aba::Valores if self.estado.com_grafico() => Aba::Grafico,
+            Aba::Historico | Aba::Valores => Aba::Passos,
         }
     }
 
@@ -313,13 +340,16 @@ impl Terminal {
         if abrir {
             self.painel_cheio = true;
         } else {
-            if self.estado.aba() == Aba::Historico {
+            if self.estado.aba() == self.estado.ultima_aba() {
                 self.painel_cheio = false;
             }
             self.executa(Comando::MostraAba(self.proxima_aba()));
         }
-        let ha = self.estado.aba() == Aba::Historico && !self.estado.historico().is_empty();
-        self.foco = if ha { Foco::Historico(0) } else { Foco::Campos };
+        self.foco = match self.estado.aba() {
+            Aba::Historico if !self.estado.historico().is_empty() => Foco::Historico(0),
+            Aba::Valores if !self.estado.tabela().is_empty() => Foco::Valores(0),
+            _ => Foco::Campos,
+        };
     }
 }
 

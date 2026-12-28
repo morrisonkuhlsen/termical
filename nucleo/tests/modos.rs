@@ -230,6 +230,7 @@ fn entrada_com_opcao(modo: &dyn Modo, tecla: &str, opcao: &str, textos: &[&str])
             .zip(textos)
             .map(|(campo, texto)| (campo.id, (*texto).to_owned()))
             .collect(),
+        lista: modo.exemplo().unwrap_or_default(),
         ..Entrada::default()
     }
 }
@@ -256,7 +257,20 @@ fn bordas_em_toda_tecla() {
                     for c in terceiros {
                         let textos = &[a, *b, *c][..campos.min(3)];
                         let contexto = format!("{} {} {textos:?}", modo.id(), tecla.id);
-                        conferir(modo.calcular(&entrada(&*modo, tecla.id, textos)), &contexto);
+                        let entrada = entrada(&*modo, tecla.id, textos);
+                        conferir(modo.calcular(&entrada), &contexto);
+                        // Com tabela, os campos são a linha nova: a que entra
+                        // tem de servir sozinha, com P(x) que some 1 ou não.
+                        if modo.exemplo().is_some() {
+                            match modo.inclui(&entrada) {
+                                Ok(lista) => {
+                                    assert_eq!(lista.split(' ').count(), campos, "{contexto}");
+                                    let nova = Entrada { lista, ..entrada };
+                                    conferir(modo.calcular(&nova), &contexto);
+                                }
+                                Err(e) => conferir(Err(e), &contexto),
+                            }
+                        }
                     }
                 }
             }
@@ -382,15 +396,27 @@ fn campo_faltando_repetido_ou_desconhecido() {
                         .collect(),
                     ..Entrada::default()
                 };
+                // Com tabela, quem lê os campos é a inclusão.
+                let com_tabela = modo.exemplo().is_some();
+                if com_tabela {
+                    e.campos.iter_mut().for_each(|c| "1".clone_into(&mut c.1));
+                    assert!(modo.inclui(&e).is_ok());
+                }
+                let calcular = |e: &Entrada| {
+                    if com_tabela {
+                        modo.inclui(e).map(|_| ())
+                    } else {
+                        modo.calcular(e).map(|_| ())
+                    }
+                };
                 e.campos.remove(falta);
                 let contexto = format!("{} {} sem o campo {falta}", modo.id(), tecla.id);
-                let resultado = modo.calcular(&e);
-                assert!(resultado.is_err(), "{contexto}: {resultado:?}");
-                conferir(resultado, &contexto);
+                let erro = calcular(&e).expect_err(&contexto);
+                conferir(Err(erro), &contexto);
                 // Um campo de outra tecla não atrapalha nem substitui.
                 e.campos
                     .push(("campo que não existe".to_owned(), "x".to_owned()));
-                assert!(modo.calcular(&e).is_err(), "{contexto}");
+                assert!(calcular(&e).is_err(), "{contexto}");
             }
         }
     }
@@ -426,7 +452,7 @@ fn ans_e_lista_estranhos() {
             for ans in [f64::NAN, f64::INFINITY, -0.0, f64::MAX, 5e-324] {
                 let suja = Entrada {
                     ans: Some(ans),
-                    lista: "NaN; inf\t\u{0}".to_owned(),
+                    lista: modo.exemplo().unwrap_or("NaN; inf\t\u{0}".to_owned()),
                     ..limpa.clone()
                 };
                 assert_eq!(modo.calcular(&suja).as_ref(), Ok(&esperado), "{}", tecla.id);
@@ -451,9 +477,11 @@ fn descricao_dos_modos_e_das_teclas() {
             let campos = modo.campos(tecla.id, "");
             assert!(!campos.is_empty(), "{} {}", modo.id(), tecla.id);
             for (i, campo) in campos.iter().enumerate() {
-                assert!(!campo.rotulo.is_empty() && !campo.padrao.is_empty());
+                assert!(!campo.rotulo.is_empty());
+                // A linha nova de uma tabela começa em branco.
+                assert_eq!(campo.padrao.is_empty(), modo.exemplo().is_some());
                 assert!(campos[..i].iter().all(|c| c.id != campo.id), "id repetido");
-                if campo.tipo == TipoCampo::Numero {
+                if campo.tipo == TipoCampo::Numero && !campo.padrao.is_empty() {
                     assert!(nucleo::formato::ler_numero("x", &campo.padrao).is_ok());
                 }
             }

@@ -362,3 +362,40 @@ text. Please comment on the issue before starting, so two people do not do the s
 | P(B) is 0 with these values: B never happens, so there is no P(A\|B) | P(B) dá 0 com esses valores: B nunca acontece, e não há P(A\|B) | |
 | The field “n” takes an integer from 1 to 1000000000 | O campo “n” pede um inteiro de 1 a 1000000000 | |
 | P(A) must be less than 1: a certain event has no odds against it | P(A) precisa ser menor que 1: o certo não tem chance contra | |
+| Random variable | Variável aleatória | |
+| Table of x and P(x) | Tabela de x e P(x) | |
+| Expected value | Esperança | |
+| Second moment | Segundo momento | |
+| Variance | Variância | |
+| SD(X) | DP(X) | |
+| Standard deviation | Desvio padrão | |
+| Entropy in bits | Entropia em bits | |
+| This function has no table | Esta conta não tem tabela | |
+| P(x) goes from 0 to 1, and for x = {x} it is {p} | P(x) vai de 0 a 1, e a de x = {x} é {p} | |
+| The table is empty: fill in x and P(x) and add them | A tabela está vazia: preencha x e P(x) e inclua | |
+| The P(x) add up to {soma}: {diferenca} over 1 | As P(x) somam {soma}: sobra {diferenca} para dar 1 | |
+| The P(x) add up to {soma}: {diferenca} short of 1 | As P(x) somam {soma}: falta {diferenca} para dar 1 | |
+| The table holds up to {MAIS_LINHAS} rows: remove one before adding | A tabela vai até {MAIS_LINHAS} linhas: tire uma antes de incluir | |
+| The table holds up to {MAIS_LINHAS} rows | A tabela vai até {MAIS_LINHAS} linhas | |
+| Row {} of the table takes two values: x and P(x) | A linha {} da tabela pede dois valores: x e P(x) | |
+| Merge the repeated x | Junte os x repetidos | |
+| Add up x · P(x) | Some x · P(x) | |
+| Add up x² · P(x) | Some x² · P(x) | |
+| Subtract E(X)² | Subtraia E(X)² | |
+| Add up P(x) · log₂(1/P(x)) | Some P(x) · log₂(1/P(x)) | |
+| Values | Valores | |
+| values | valores | |
+| Add (a row to the table) | Incluir | |
+| Add to the table | Incluir na tabela | |
+| Remove | Tirar | |
+| Remove the last row | Tirar a última linha | |
+| Example. The first row you add replaces it. | Exemplo. A primeira linha incluída toma o lugar dele. | |
+| Fill in the fields and press Add. | Preencha os campos e aperte Incluir. | |
+| Fill in the fields and press Enter. | Preencha os campos e aperte Enter. | |
+| Press a row to correct it. | Aperte uma linha para corrigir. | |
+| Click a row to correct it. | Clique numa linha para corrigir. | |
+| Correct | Corrigir | |
+| correct | corrige | |
+| remove | tira | |
+| add | inclui | |
+| Clear table | Limpar tabela | |

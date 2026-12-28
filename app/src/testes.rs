@@ -1382,3 +1382,33 @@ fn probabilidade_com_numeros_extremos_cabe() {
         );
     }
 }
+
+#[test]
+fn tabela_na_janela() {
+    let mut b = Bancada::no_modo("va");
+    b.escreve("2");
+    b.aperta(Key::Enter);
+    b.escreve("0,5");
+    b.aperta(Key::Enter);
+    b.assenta();
+    assert_eq!(b.app.estado.tabela(), [["2", "0,5"]]);
+    assert_eq!(b.com_foco().comando, Comando::Campo(0));
+    b.escreve("4");
+    b.clica("Próximo campo");
+    b.escreve("0,5");
+    b.clica("Incluir na tabela");
+    assert_eq!(b.visor(), "3");
+    // Apertar a linha a devolve aos campos, e o foco vai junto.
+    b.clica("Corrigir 2, 0,5");
+    b.assenta();
+    assert_eq!((b.valor(), b.app.estado.tabela().len()), ("2", 1));
+    assert_eq!(b.com_foco().comando, Comando::Campo(0));
+    // Outra linha em seguida: a primeira volta à tabela.
+    b.clica("Corrigir 4, 0,5");
+    b.assenta();
+    assert_eq!(b.valor(), "4");
+    assert_eq!(b.app.estado.tabela(), [["2", "0,5"]]);
+    b.clica("Tirar a última linha");
+    assert!(b.app.estado.tabela().is_empty());
+    assert!(b.app.botoes.iter().all(|r| r.nome != "Limpar tabela"));
+}

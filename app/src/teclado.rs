@@ -332,12 +332,34 @@ fn teclado(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
             (tecla.rotulo, tecla.nome, Comando::Extra(n))
         });
         let marcado = extra.map(|(_, tecla)| estado.acesa(tecla));
+        // Com tabela, `=` inclui a linha nova, e tirar a última toma o lugar de MR.
+        let (rotulo, nome, comando) = match comando {
+            Comando::UsaMemoria if estado.tem_tabela() => (
+                frase("Tirar", "Remove"),
+                frase("Tirar a última linha", "Remove the last row"),
+                estado.tira_a_ultima(),
+            ),
+            Comando::Iguala if estado.tem_tabela() => (
+                frase("Incluir", "Add"),
+                frase("Incluir na tabela", "Add to the table"),
+                comando,
+            ),
+            _ => (rotulo, nome, comando),
+        };
         let ligado = estado.disponivel(comando);
         let (fundo, cor, tamanho, peso, ocupa): (Color32, Color32, f32, Peso, usize) = match cara {
             Numero => (c.fundo, c.texto, tema::T_NUMERO, Peso::Normal, 1),
             Edicao => (c.fundo, c.secundario, tema::T_EDICAO, Peso::Normal, 1),
             Comum => (c.fundo, c.secundario, tema::T_COMUM, Peso::Normal, 1),
-            Igual => (c.destaque, c.sobre_destaque, tema::T_NUMERO, Peso::Forte, 2),
+            Igual => {
+                let palavra = estado.tem_tabela();
+                let tamanho = if palavra {
+                    tema::T_VALOR
+                } else {
+                    tema::T_NUMERO
+                };
+                (c.destaque, c.sobre_destaque, tamanho, Peso::Forte, 2)
+            }
         };
         let acesa = marcado == Some(true);
         let (cor, peso) = if acesa {

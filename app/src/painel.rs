@@ -23,7 +23,11 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
     let abas = [
         (Aba::Grafico, frase("Gráfico", "Graph")),
         (Aba::Passos, frase("Passo a passo", "Step by step")),
-        (Aba::Historico, frase("Histórico", "History")),
+        if estado.tem_tabela() {
+            (Aba::Valores, frase("Valores", "Values"))
+        } else {
+            (Aba::Historico, frase("Histórico", "History"))
+        },
     ];
     let abas = &abas[usize::from(!estado.com_grafico())..];
     let mede = |nome: &str| {
@@ -99,6 +103,7 @@ pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem:
             ui.set_max_width(dentro.width() - tema::MARGEM_TEXTO);
             match (estado.aba(), estado.resultado()) {
                 (Aba::Historico, _) => historico(ui, q, estado),
+                (Aba::Valores, _) => valores(ui, q, estado),
                 (_, Err(e)) => texto(ui, &e.0, tema::T_FUNCAO, Peso::Normal, c.erro),
                 (Aba::Grafico, Ok(saida)) => {
                     grafico::mostra(ui, q, saida, dentro.height());
@@ -229,17 +234,110 @@ fn historico(ui: &mut Ui, q: &mut Quadro, estado: &Estado) {
             },
         );
     }
+    limpar(
+        ui,
+        q,
+        estado.historico().len(),
+        frase("Limpar histórico", "Clear history"),
+        Comando::LimpaHistorico,
+    );
+}
+
+/// A tabela, com uma coluna por campo. Apertar uma linha a devolve aos campos.
+fn valores(ui: &mut Ui, q: &mut Quadro, estado: &Estado) {
+    let c = q.cores;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let tabela = estado.tabela();
+    let aviso = if estado.com_exemplo() {
+        frase(
+            "Exemplo. A primeira linha incluída toma o lugar dele.",
+            "Example. The first row you add replaces it.",
+        )
+    } else if tabela.is_empty() {
+        frase(
+            "Preencha os campos e aperte Incluir.",
+            "Fill in the fields and press Add.",
+        )
+    } else {
+        frase(
+            "Aperte uma linha para corrigir.",
+            "Press a row to correct it.",
+        )
+    };
+    texto(ui, aviso, tema::T_FUNCAO, Peso::Normal, c.secundario);
+    ui.add_space(tema::MARGEM);
+    if tabela.is_empty() {
+        return;
+    }
+    let mut linha = |ui: &mut Ui, celulas: &[&str], indice: Option<usize>| {
+        let (_, rect) = ui.allocate_space(vec2(ui.available_width(), tema::BOTAO_ICONE));
+        if let Some(indice) = indice {
+            q.botao(
+                ui,
+                &Botao {
+                    grupo: Grupo::Painel,
+                    indice,
+                    rect,
+                    nome: &format!("{} {}", frase("Corrigir", "Correct"), celulas.join(", ")),
+                    comando: Comando::Edita(indice),
+                    fundo: c.fundo,
+                    ligado: true,
+                    marcado: None,
+                    dica: false,
+                },
+            );
+        }
+        let largura = rect.width() / celulas.len().max(1) as f32;
+        for (i, celula) in celulas.iter().enumerate() {
+            let area = Rect::from_min_size(
+                pos2(rect.left() + i as f32 * largura, rect.top()),
+                vec2(largura, rect.height()),
+            );
+            escreve(
+                ui,
+                area.shrink2(vec2(tema::VAO, 0.0)),
+                Align2::RIGHT_CENTER,
+                Letra {
+                    texto: celula,
+                    tamanho: tema::T_PASSO,
+                    minimo: tema::T_NUMERO_MINIMO,
+                    peso: Peso::Normal,
+                    cor: if indice.is_some() {
+                        c.texto
+                    } else {
+                        c.secundario
+                    },
+                },
+            );
+        }
+    };
+    let rotulos: Vec<&str> = estado.campos().iter().map(|c| c.rotulo.as_str()).collect();
+    linha(ui, &rotulos, None);
+    for (i, celulas) in tabela.iter().enumerate() {
+        linha(ui, celulas, Some(i));
+    }
+    limpar(
+        ui,
+        q,
+        tabela.len(),
+        frase("Limpar tabela", "Clear table"),
+        Comando::LimpaTabela,
+    );
+}
+
+/// Botão no fim da lista, à direita.
+fn limpar(ui: &mut Ui, q: &mut Quadro, indice: usize, nome: &str, comando: Comando) {
+    let c = q.cores;
     let (_, faixa) = ui.allocate_space(vec2(ui.available_width(), tema::BOTAO_ICONE));
     let rect = faixa.with_min_x(faixa.right() - tema::BOTAO_LIMPAR);
-    let nome = frase("Limpar histórico", "Clear history");
     q.botao(
         ui,
         &Botao {
             grupo: Grupo::Painel,
-            indice: estado.historico().len(),
+            indice,
             rect,
             nome,
-            comando: Comando::LimpaHistorico,
+            comando,
             fundo: c.fundo,
             ligado: true,
             marcado: None,

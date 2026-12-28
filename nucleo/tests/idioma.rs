@@ -73,21 +73,38 @@ fn textos(texto_dos_campos: &[&str]) -> Vec<String> {
             }
             dados.push(padroes);
             for valores in dados {
-                let entrada = Entrada {
-                    tecla: tecla.id.to_owned(),
-                    opcao: opcao.to_owned(),
-                    campos: campos.iter().map(|c| c.id.clone()).zip(valores).collect(),
-                    ..Entrada::default()
-                };
-                match modo.calcular(&entrada) {
-                    Err(e) => saida.push(e.0),
-                    Ok(s) => {
-                        saida.push(s.linha);
-                        if let Resultado::Numero { texto, .. } = s.resultado {
-                            saida.push(texto);
+                // Com tabela, os mesmos textos servem de linha nova e de tabela.
+                let tabelas = modo.exemplo().map_or(vec![String::new()], |exemplo| {
+                    vec![
+                        exemplo,
+                        valores.join(" "),
+                        "1 1\n1 0\n2".to_owned(),
+                        "1 0\n1 1".to_owned(),
+                    ]
+                });
+                for lista in tabelas {
+                    let entrada = Entrada {
+                        lista,
+                        tecla: tecla.id.to_owned(),
+                        opcao: opcao.to_owned(),
+                        campos: campos
+                            .iter()
+                            .map(|c| c.id.clone())
+                            .zip(valores.clone())
+                            .collect(),
+                        ..Entrada::default()
+                    };
+                    saida.extend(modo.inclui(&entrada).err().map(|e| e.0));
+                    match modo.calcular(&entrada) {
+                        Err(e) => saida.push(e.0),
+                        Ok(s) => {
+                            saida.push(s.linha);
+                            if let Resultado::Numero { texto, .. } = s.resultado {
+                                saida.push(texto);
+                            }
+                            saida.extend(s.passos.into_iter().flat_map(|p| [p.titulo, p.conta]));
+                            saida.extend(s.fatos.into_iter().flat_map(|(a, b)| [a, b]));
                         }
-                        saida.extend(s.passos.into_iter().flat_map(|p| [p.titulo, p.conta]));
-                        saida.extend(s.fatos.into_iter().flat_map(|(a, b)| [a, b]));
                     }
                 }
             }

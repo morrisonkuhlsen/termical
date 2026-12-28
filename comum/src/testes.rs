@@ -23,7 +23,7 @@ impl Sorteio {
 }
 
 fn comando(s: &mut Sorteio) -> Comando {
-    match s.ate(40) {
+    match s.ate(44) {
         0..=11 => {
             let c = b"0123456789,.-(+e"[s.ate(16)];
             Comando::Digita(char::from(c))
@@ -39,9 +39,14 @@ fn comando(s: &mut Sorteio) -> Comando {
         26 => Comando::Campo(s.ate(6)),
         27..=30 => Comando::Funcao(s.ate(24)),
         31 | 32 => Comando::Extra(s.ate(4)),
-        33 => Comando::EscolheModo(s.ate(5)),
-        34 | 35 => Comando::MostraAba([Aba::Grafico, Aba::Passos, Aba::Historico][s.ate(3)]),
+        33 => Comando::EscolheModo(s.ate(6)),
+        34 | 35 => {
+            Comando::MostraAba([Aba::Grafico, Aba::Passos, Aba::Historico, Aba::Valores][s.ate(4)])
+        }
         36 | 37 => Comando::Restaura(s.ate(14)),
+        39 | 40 => Comando::Tira(s.ate(6)),
+        41 => Comando::Edita(s.ate(6)),
+        42 if s.ate(4) == 0 => Comando::LimpaTabela,
         38 => [
             Comando::AlternaMenu,
             Comando::AlternaTema,
@@ -58,7 +63,7 @@ fn retrato(e: &Estado) -> String {
     let teclas = e.modo().teclas().iter().chain(e.modo().extras());
     let acesas: Vec<&str> = teclas.filter(|t| e.acesa(t)).map(|t| t.id).collect();
     format!(
-        "{} {} {valores:?} {acesas:?} {:?} {:?} {:?} {:?} {} {} {:?} {:?}",
+        "{} {} {valores:?} {acesas:?} {:?} {:?} {:?} {:?} {} {} {:?} {:?} {:?}",
         e.atual(),
         e.ativo(),
         e.memoria(),
@@ -69,6 +74,7 @@ fn retrato(e: &Estado) -> String {
         e.painel,
         e.escuro,
         e.com_grafico(),
+        e.tabela(),
     )
 }
 
@@ -121,6 +127,9 @@ fn sequencia(semente: u64, comandos: usize) {
         let podia = e.disponivel(c);
         let antes = retrato(&e);
         let memoria = e.memoria();
+        let historico = e.historico().clone();
+        let linhas = e.tabela().len();
+        let com_exemplo = e.com_exemplo();
         e.executa(c);
         if !podia {
             assert_eq!(retrato(&e), antes, "tecla apagada mudou algo, {contexto}");
@@ -144,6 +153,16 @@ fn sequencia(semente: u64, comandos: usize) {
             assert_eq!(e.modo().calcular(&entrada), *e.resultado(), "{contexto}");
         }
         match c {
+            // Com tabela, `=` inclui uma linha ou nenhuma, e nada vai ao histórico.
+            Comando::Iguala if e.tem_tabela() => {
+                assert_eq!(*e.historico(), historico, "{contexto}");
+                let agora = e.tabela().len();
+                let incluiu = if com_exemplo { 1 } else { linhas + 1 };
+                assert!(agora == linhas || agora == incluiu, "{contexto}");
+            }
+            Comando::Tira(_) | Comando::Edita(_) if podia => {
+                assert_eq!(e.tabela().len(), linhas - 1, "{contexto}");
+            }
             Comando::Iguala if podia && e.resultado().is_ok() => {
                 let saida = e.resultado().as_ref().unwrap();
                 let novo = &e.historico()[0];
@@ -470,4 +489,113 @@ fn restaurar_nao_apaga_os_campos_de_outra_tecla() {
     assert_eq!(e.valor(e.ativo()), antes);
     e.executa(normal);
     assert_eq!(e.valor(0), "8");
+}
+
+/// Aperta os caracteres e, em `=`, o `=`; em `>`, a seta para o campo seguinte.
+fn digita_na_tabela(e: &mut Estado, texto: &str) {
+    for c in texto.chars() {
+        match c {
+            '=' => e.executa(Comando::Iguala),
+            '>' => e.executa(Comando::ProximoCampo),
+            c => e.executa(Comando::Digita(c)),
+        }
+    }
+}
+
+fn visor(e: &Estado) -> String {
+    match e.resultado() {
+        Ok(saida) => em_texto(&saida.resultado),
+        Err(erro) => erro.0.clone(),
+    }
+}
+
+#[test]
+fn tabela_se_monta_linha_a_linha() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("va")));
+    assert!(e.com_exemplo() && e.tabela().len() == 4);
+    assert_eq!(visor(&e), "1,7");
+    // Enter depois de x leva a P(x); depois de P(x), inclui e volta a x.
+    digita_na_tabela(&mut e, "5=");
+    assert_eq!((e.ativo(), e.tabela().len()), (1, 4));
+    digita_na_tabela(&mut e, "0,4=");
+    assert_eq!(
+        e.tabela(),
+        [["5", "0,4"]],
+        "a primeira toma o lugar do exemplo"
+    );
+    assert_eq!((e.ativo(), e.valor(0), e.valor(1)), (0, "", ""));
+    assert_eq!((e.aba(), e.com_exemplo()), (Aba::Valores, false));
+    assert_eq!(visor(&e), "As P(x) somam 0,4: falta 0,6 para dar 1");
+    digita_na_tabela(&mut e, "−10=0,6=");
+    assert_eq!(visor(&e), "−4");
+    assert!(e.historico().is_empty(), "o = inclui, e não guarda");
+    // Linha recusada: diz por quê, não entra, e a próxima ação traz a conta.
+    digita_na_tabela(&mut e, "1=1,5=");
+    assert_eq!(visor(&e), "P(x) vai de 0 a 1, e a de x = 1 é 1,5");
+    assert_eq!((e.tabela().len(), e.valor(1)), (2, "1,5"));
+    e.executa(Comando::CampoAnterior);
+    assert_eq!(visor(&e), "−4");
+    // Tudo vazio também é recusa.
+    e.executa(Comando::Limpa);
+    e.executa(Comando::ProximoCampo);
+    e.executa(Comando::Limpa);
+    e.executa(Comando::Iguala);
+    assert_eq!(visor(&e), "Preencha o campo “x”");
+}
+
+#[test]
+fn tabela_se_corrige() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("va")));
+    e.executa(Comando::Edita(1));
+    assert_eq!((e.valor(0), e.valor(1), e.ativo()), ("1", "0,3", 0));
+    assert_eq!(e.tabela(), [["0", "0,1"], ["2", "0,4"], ["3", "0,2"]]);
+    assert_eq!(visor(&e), "As P(x) somam 0,7: falta 0,3 para dar 1");
+    e.executa(Comando::Iguala);
+    assert_eq!(
+        e.tabela()[3],
+        ["1", "0,3"],
+        "o exemplo mexido já é da pessoa"
+    );
+    assert_eq!(visor(&e), "1,7");
+    let ultima = e.tira_a_ultima();
+    assert_eq!(ultima, Comando::Tira(3));
+    e.executa(ultima);
+    assert_eq!(e.tabela().len(), 3);
+    // A tabela fica quando se muda de conta ou de modo.
+    e.executa(Comando::Funcao(2));
+    e.executa(Comando::EscolheModo(modo("cont")));
+    assert!(!e.tem_tabela() && e.tabela().is_empty());
+    assert!(!e.disponivel(Comando::LimpaTabela) && !e.disponivel(Comando::Tira(0)));
+    e.executa(Comando::EscolheModo(modo("va")));
+    assert_eq!(e.tabela().len(), 3);
+    e.executa(Comando::LimpaTabela);
+    assert!(e.tabela().is_empty() && !e.disponivel(e.tira_a_ultima()));
+    assert!(visor(&e).starts_with("A tabela está vazia"));
+    digita_na_tabela(&mut e, "7=1=");
+    assert_eq!(visor(&e), "0", "a variância de uma constante");
+}
+
+/// 1/3 pela memória chega arredondado e ainda assim soma 1.
+#[test]
+fn tabela_com_valores_da_memoria() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("expr")));
+    for c in "1÷3".chars() {
+        e.executa(Comando::Digita(c));
+    }
+    e.executa(Comando::GuardaMemoria);
+    e.executa(Comando::EscolheModo(modo("va")));
+    for x in ["1", "2", "3"] {
+        digita_na_tabela(&mut e, x);
+        e.executa(Comando::ProximoCampo);
+        e.executa(Comando::UsaMemoria);
+        e.executa(Comando::Iguala);
+    }
+    assert_eq!(visor(&e), "2");
+}
+
+fn modo(id: &str) -> usize {
+    modos().iter().position(|m| m.id() == id).unwrap()
 }

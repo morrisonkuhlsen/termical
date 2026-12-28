@@ -15,6 +15,8 @@ Until 1.0.0, a minor version may contain breaking changes.
 - Plots in the terminal and in the window, with the region of the event shaded ([#13]).
 - Events mode: union, conditional, intersection, total probability, Bayes, complement, difference,
   independence, at least one, and odds, with the steps. Impossible values are refused with the reason ([#14]).
+- Random variable mode: expected value, second moment, variance, standard deviation and entropy from a table of
+  x and P(x), typed row by row. A table that does not add up to 1 is refused ([#14]).
 - In the terminal, `F9` switches to the complement and `F10` goes from a probability back to x.
 
 ### Changed

@@ -11,3 +11,4 @@ pub mod inteiro;
 pub mod modo;
 pub mod modos;
 pub mod referencia;
+pub(crate) mod variavel;

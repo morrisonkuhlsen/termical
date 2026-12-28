@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use crate::idioma::frase;
+
 /// O que acontece quando a tecla de função é apertada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Acao {
@@ -55,7 +57,8 @@ pub struct Entrada {
     pub opcao: String,
     /// Pares (id do campo, texto digitado).
     pub campos: Vec<(String, String)>,
-    /// Texto da lista, nos modos que têm lista.
+    /// Tabela, nos modos que têm uma: uma linha de texto por linha dela, com um
+    /// espaço entre os valores, na ordem dos campos.
     pub lista: String,
     /// Último resultado guardado com `=`. `None` quando ainda não há um.
     pub ans: Option<f64>,
@@ -172,6 +175,20 @@ pub trait Modo {
     fn acende(&self, _tecla: &str, _opcao: &str) -> bool {
         false
     }
+    /// Tabela com que o modo abre, para ele abrir com um resultado. `None` nos
+    /// modos sem tabela. Nos outros, os campos são a linha nova.
+    fn exemplo(&self) -> Option<String> {
+        None
+    }
+    /// A linha nova, pronta para ir ao fim de [`Entrada::lista`].
+    ///
+    /// # Errors
+    /// Devolve [`Erro`] quando os campos não formam uma linha.
+    fn inclui(&self, _entrada: &Entrada) -> Result<String, Erro> {
+        Err(Erro(
+            frase("Esta conta não tem tabela", "This function has no table").to_owned(),
+        ))
+    }
     /// A conta com o resultado, numa linha só, para copiar. `linha` é a de
     /// [`Saida`].
     fn conta_copiada(&self, linha: &str, resultado: &str) -> String {
@@ -188,6 +205,7 @@ pub fn modos() -> Vec<Box<dyn Modo>> {
     vec![
         Box::new(crate::modos::probabilidade::Probabilidade),
         Box::new(crate::modos::eventos::Eventos),
+        Box::new(crate::modos::variavel::Variavel),
         Box::new(crate::modos::contagem::Contagem),
         Box::new(crate::modos::expressao::Expressao),
     ]
@@ -205,7 +223,13 @@ mod testes {
         let titulos: Vec<_> = modos.iter().map(|m| m.titulo()).collect();
         assert_eq!(
             titulos,
-            ["Probabilidade", "Eventos", "Contagem", "Expressão"]
+            [
+                "Probabilidade",
+                "Eventos",
+                "Variável aleatória",
+                "Contagem",
+                "Expressão"
+            ]
         );
         assert_eq!(
             modos.iter().map(|m| m.id()).collect::<HashSet<_>>().len(),
@@ -222,6 +246,7 @@ mod testes {
                 let entrada = Entrada {
                     tecla: tecla.id.to_owned(),
                     campos: campos.into_iter().map(|c| (c.id, c.padrao)).collect(),
+                    lista: modo.exemplo().unwrap_or_default(),
                     ..Entrada::default()
                 };
                 let saida = modo.calcular(&entrada);

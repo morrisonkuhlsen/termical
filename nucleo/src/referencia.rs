@@ -6,6 +6,7 @@
 
 use crate::distribuicoes::Distribuicao;
 use crate::modo::Erro;
+use crate::variavel::Tabela;
 use crate::{combinatoria, especiais, eventos, expressao as analisador};
 
 /// Funções em ponto flutuante. Formato dos argumentos: `docs/ESPEC.md`.
@@ -14,7 +15,9 @@ pub fn numerico(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
     if let ("ln_gama", &[x]) = (funcao, args) {
         return Some(Ok(vec![especiais::ln_gama(x)]));
     }
-    let valor = evento(funcao, args).or_else(|| distribuicao(funcao, args));
+    let valor = evento(funcao, args)
+        .or_else(|| variavel(funcao, args))
+        .or_else(|| distribuicao(funcao, args));
     valor.map(|r| r.map(|v| vec![v]))
 }
 
@@ -33,6 +36,24 @@ fn evento(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
         _ => return None,
     };
     Some(exata.map(|v| v.para_f64().0))
+}
+
+/// Teclas do modo Variável aleatória, com x₁ p₁ x₂ p₂ …
+fn variavel(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
+    let funcao = funcao.strip_prefix("va.")?;
+    let pares: Vec<(f64, f64)> = args.as_chunks().0.iter().map(|&[x, p]| (x, p)).collect();
+    let tabela = match Tabela::nova(&pares) {
+        Ok(tabela) => tabela,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(Ok(match funcao {
+        "E" => tabela.media().para_f64().0,
+        "E2" => tabela.segundo_momento().para_f64().0,
+        "V" => tabela.variancia().para_f64().0,
+        "DP" => tabela.desvio(),
+        "H" => tabela.entropia(),
+        _ => return None,
+    }))
 }
 
 /// `<D>.<função>`, com os parâmetros da distribuição e depois x ou p.

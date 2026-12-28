@@ -17,6 +17,8 @@ pub enum Aba {
     Grafico,
     Passos,
     Historico,
+    /// A tabela, no lugar do histórico nos modos que têm uma.
+    Valores,
 }
 
 /// Tudo o que um botão pode pedir. Mouse e teclado passam por aqui.
@@ -42,6 +44,11 @@ pub enum Comando {
     MostraAba(Aba),
     Restaura(usize),
     LimpaHistorico,
+    /// Tira uma linha da tabela.
+    Tira(usize),
+    /// Tira a linha e a devolve aos campos, para corrigir e incluir de novo.
+    Edita(usize),
+    LimpaTabela,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +76,10 @@ struct Lembranca {
     tecla: &'static str,
     opcao: &'static str,
     valores: HashMap<String, String>,
+    tabela: String,
+    /// A tabela é a de exemplo: a primeira linha incluída toma o lugar dela, como
+    /// o primeiro dígito num campo.
+    exemplo: bool,
 }
 
 pub struct Estado {
@@ -88,6 +99,9 @@ pub struct Estado {
     /// Modo e entrada do resultado guardado: a conta só se refaz se mudarem.
     calculado: (usize, Entrada),
     resultado: Result<Saida, Erro>,
+    /// O erro à vista é o da linha que não entrou na tabela, e sai na próxima
+    /// ação.
+    recusada: bool,
     /// A última conta certa deste modo tinha gráfico. Com erro na tela a aba
     /// continua lá, para não sumir e voltar a cada dígito.
     com_grafico: bool,
@@ -114,6 +128,8 @@ impl Estado {
                     .map_or("", |t| t.id),
                 opcao: m.opcao_inicial(),
                 valores: HashMap::new(),
+                tabela: m.exemplo().unwrap_or_default(),
+                exemplo: m.exemplo().is_some(),
             })
             .collect::<Vec<_>>();
         let (primeira, modo) = (lembrancas.first()?, modos.first()?);
@@ -132,6 +148,7 @@ impl Estado {
             historico: VecDeque::new(),
             calculado: (0, Entrada::default()),
             resultado: Err(Erro(String::new())),
+            recusada: false,
             com_grafico: false,
             modo_do_resultado: 0,
             copiado: None,
@@ -185,16 +202,46 @@ impl Estado {
         &self.resultado
     }
 
+    /// O modo tem tabela: os campos são a linha nova, e `=` inclui.
+    pub fn tem_tabela(&self) -> bool {
+        self.modo().exemplo().is_some()
+    }
+
+    /// As linhas da tabela, cada uma com um valor por campo.
+    pub fn tabela(&self) -> Vec<Vec<&str>> {
+        let linhas = self.lembrancas[self.atual].tabela.lines();
+        linhas.map(|l| l.split(' ').collect()).collect()
+    }
+
+    /// A tabela ainda é a de exemplo.
+    pub fn com_exemplo(&self) -> bool {
+        self.lembrancas[self.atual].exemplo
+    }
+
+    /// Tirar a última linha da tabela.
+    pub fn tira_a_ultima(&self) -> Comando {
+        Comando::Tira(self.tabela().len().saturating_sub(1))
+    }
+
     fn tipo(&self) -> Option<TipoCampo> {
         self.campos.get(self.ativo).map(|c| c.tipo)
     }
 
     /// A aba à vista. Sem gráfico para mostrar, é o passo a passo.
     pub fn aba(&self) -> Aba {
-        if self.aba == Aba::Grafico && !self.com_grafico {
-            Aba::Passos
+        match self.aba {
+            Aba::Grafico if !self.com_grafico => Aba::Passos,
+            Aba::Historico | Aba::Valores => self.ultima_aba(),
+            aba => aba,
+        }
+    }
+
+    /// Histórico ou, nos modos com tabela, os valores dela.
+    pub fn ultima_aba(&self) -> Aba {
+        if self.tem_tabela() {
+            Aba::Valores
         } else {
-            self.aba
+            Aba::Historico
         }
     }
 
@@ -243,7 +290,11 @@ impl Estado {
             Comando::Restaura(i) => i < self.historico.len(),
             // Com erro na tela, `=` só serve se um Ans mais novo puder resolvê-lo.
             Comando::MostraAba(Aba::Grafico) => self.com_grafico,
-            Comando::Iguala => self.resultado.is_ok() || self.ans != self.ans_da_conta,
+            Comando::Iguala => {
+                self.tem_tabela() || self.resultado.is_ok() || self.ans != self.ans_da_conta
+            }
+            Comando::Tira(i) | Comando::Edita(i) => i < self.tabela().len(),
+            Comando::LimpaTabela => !self.tabela().is_empty(),
             Comando::AlternaMenu
             | Comando::AlternaTema
             | Comando::AlternaPainel
@@ -257,6 +308,7 @@ impl Estado {
             return;
         }
         self.copiado = None;
+        self.esquece_a_recusa();
         match comando {
             Comando::Digita(c) => {
                 self.digita(c);
@@ -268,6 +320,7 @@ impl Estado {
             Comando::ProximoCampo => self.anda(1),
             Comando::GuardaMemoria => self.memoria = self.valor_do_resultado(),
             Comando::UsaMemoria => self.usa_memoria(),
+            Comando::Iguala if self.tem_tabela() => self.inclui(),
             Comando::Iguala => self.iguala(),
             Comando::Campo(i) => {
                 self.ativo = i;
@@ -288,6 +341,11 @@ impl Estado {
             Comando::MostraAba(aba) => self.aba = aba,
             Comando::Restaura(i) => self.restaura(i),
             Comando::LimpaHistorico => self.historico.clear(),
+            Comando::Tira(i) => {
+                self.tira(i);
+            }
+            Comando::Edita(i) => self.edita(i),
+            Comando::LimpaTabela => self.muda_tabela(String::new()),
         }
     }
 
@@ -331,6 +389,7 @@ impl Estado {
     /// no campo ativo.
     pub fn digita(&mut self, c: char) -> bool {
         self.copiado = None;
+        self.esquece_a_recusa();
         match self.tipo() {
             None => false,
             Some(TipoCampo::Numero) => self.digita_numero(c),
@@ -537,6 +596,79 @@ impl Estado {
         self.aba = Aba::Historico;
     }
 
+    /// Põe a linha dos campos no fim da tabela. Com um campo ainda vazio, vai até
+    /// ele: Enter depois de x leva a P(x).
+    fn inclui(&mut self) {
+        let vazio = |i: &usize| self.valor(*i).is_empty();
+        let n = self.campos.len();
+        let primeiro = (0..n).find(vazio);
+        if let Some(i) = primeiro
+            && !(0..n).all(|i| vazio(&i))
+        {
+            self.ativo = i;
+            self.fresco = true;
+            return;
+        }
+        let mut entrada = self.monta_entrada();
+        if self.com_exemplo() {
+            entrada.lista.clear();
+        }
+        match self.modo().inclui(&entrada) {
+            Ok(linha) => {
+                let mut tabela = entrada.lista;
+                if !tabela.is_empty() {
+                    tabela.push('\n');
+                }
+                tabela.push_str(&linha);
+                for campo in &self.campos {
+                    self.lembrancas[self.atual].valores.remove(&campo.id);
+                }
+                self.ativo = 0;
+                self.fresco = true;
+                self.muda_tabela(tabela);
+            }
+            Err(e) => {
+                self.resultado = Err(e);
+                self.recusada = true;
+            }
+        }
+    }
+
+    fn muda_tabela(&mut self, tabela: String) {
+        let lembranca = &mut self.lembrancas[self.atual];
+        lembranca.tabela = tabela;
+        lembranca.exemplo = false;
+        self.aba = Aba::Valores;
+        self.recalcula();
+    }
+
+    /// Devolve a linha tirada.
+    fn tira(&mut self, i: usize) -> String {
+        let tabela = self.lembrancas[self.atual].tabela.clone();
+        let mut linhas: Vec<&str> = tabela.lines().collect();
+        let tirada = linhas.remove(i).to_owned();
+        self.muda_tabela(linhas.join("\n"));
+        tirada
+    }
+
+    fn edita(&mut self, i: usize) {
+        let linha = self.tira(i);
+        for (campo, valor) in self.campos.iter().zip(linha.split(' ')) {
+            let valores = &mut self.lembrancas[self.atual].valores;
+            valores.insert(campo.id.clone(), valor.to_owned());
+        }
+        self.ativo = 0;
+        self.fresco = true;
+        self.recalcula();
+    }
+
+    /// Volta ao resultado da tabela depois de uma linha recusada.
+    fn esquece_a_recusa(&mut self) {
+        if std::mem::take(&mut self.recusada) {
+            self.calcula();
+        }
+    }
+
     fn restaura(&mut self, i: usize) {
         let h = self.historico[i].clone();
         self.menu = false;
@@ -599,7 +731,7 @@ impl Estado {
             campos: (0..self.campos.len())
                 .map(|i| (self.campos[i].id.clone(), self.valor(i).to_owned()))
                 .collect(),
-            lista: String::new(),
+            lista: self.lembrancas[self.atual].tabela.clone(),
             ans: self.ans_da_conta,
         }
     }

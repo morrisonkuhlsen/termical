@@ -1,6 +1,6 @@
 pkgbase = termical-bin
 	pkgdesc = Statistics and probability calculator for the terminal
-	pkgver = 0.2.0
+	pkgver = 0.3.0
 	pkgrel = 1
 	url = https://github.com/morrisonkuhlsen/termical
 	arch = x86_64
@@ -10,9 +10,9 @@ pkgbase = termical-bin
 	conflicts = termical
 	options = !strip
 	options = !debug
-	source_x86_64 = termical-0.2.0-x86_64.tar.gz::https://github.com/morrisonkuhlsen/termical/releases/download/v0.2.0/termical-x86_64-unknown-linux-musl.tar.gz
-	sha256sums_x86_64 = f705dc68db73106bf97c9f677245b9782d58ed6c56ea3e129fd66fc1c3a71cde
-	source_aarch64 = termical-0.2.0-aarch64.tar.gz::https://github.com/morrisonkuhlsen/termical/releases/download/v0.2.0/termical-aarch64-unknown-linux-musl.tar.gz
-	sha256sums_aarch64 = dc45446786c4362d9ff7eb7abb0ad3750c5692e18aa910d5b0d4688855241657
+	source_x86_64 = termical-0.3.0-x86_64.tar.gz::https://github.com/morrisonkuhlsen/termical/releases/download/v0.3.0/termical-x86_64-unknown-linux-musl.tar.gz
+	sha256sums_x86_64 = bda805713931cb0057e0bc375bf095d6e9a3243b67314fe891b76effbb9b0948
+	source_aarch64 = termical-0.3.0-aarch64.tar.gz::https://github.com/morrisonkuhlsen/termical/releases/download/v0.3.0/termical-aarch64-unknown-linux-musl.tar.gz
+	sha256sums_aarch64 = af2ec8eda07fff56eeee9ba3b90498425603f3e0daa2c658581ac1e33c54aae0
 
 pkgname = termical-bin

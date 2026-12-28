@@ -8,6 +8,8 @@ Until 1.0.0, a minor version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Added
 
 - Probability mode: 15 distributions, with `≤`, `<`, `≥`, `>`, from a to b, and quantiles. Each tail is
@@ -73,6 +75,7 @@ First version, under the name MK Calc.
 [#22]: https://github.com/morrisonkuhlsen/termical/issues/22
 [#23]: https://github.com/morrisonkuhlsen/termical/issues/23
 [#24]: https://github.com/morrisonkuhlsen/termical/issues/24
-[Unreleased]: https://github.com/morrisonkuhlsen/termical/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/morrisonkuhlsen/termical/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/morrisonkuhlsen/termical/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/morrisonkuhlsen/termical/compare/b23414d...v0.2.0
 [0.1.0]: https://github.com/morrisonkuhlsen/termical/tree/b23414d

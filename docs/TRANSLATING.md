@@ -317,3 +317,48 @@ text. Please comment on the issue before starting, so two people do not do the s
 | graph | gráfico | |
 | Steps | Passos | |
 | calculator | calculadora | |
+| Events | Eventos | |
+| Union, conditional, Bayes | União, condicional, Bayes | |
+| Union | União | |
+| Conditional | Condicional | |
+| Intersection | Interseção | |
+| Total | Total | |
+| Total probability | Probabilidade total | |
+| Bayes | Bayes | |
+| Bayes' theorem | Teorema de Bayes | |
+| Difference | Diferença | |
+| Indep. | Indep. | |
+| Independence check | Teste de independência | |
+| At least one | Pelo menos um | |
+| Odds | Chance | |
+| Odds | Chance (odds) | |
+| Substitute | Substitua | |
+| Add them and take away the part counted twice | Some e tire a parte contada duas vezes | |
+| Neither | Nenhum dos dois | |
+| Exactly one | Exatamente um | |
+| Restrict the space to B | Restrinja o espaço a B | |
+| Use the product rule | Use a regra do produto | |
+| Split B into two cases | Separe B em dois casos | |
+| Find P(Aᶜ) | Ache P(Aᶜ) | |
+| Find the part that comes from A | Ache a parte que vem de A | |
+| Divide by the probability of B | Divida pela probabilidade de B | |
+| P(A) before knowing B | P(A) antes de saber B | |
+| Take it from the total | Tire do total | |
+| Take away from A what is also in B | Tire de A o que também está em B | |
+| Yes | Sim | |
+| No | Não | |
+| Independent? {conta} and P(A∩B) = {} | Independentes? {conta} e P(A∩B) = {} | |
+| Multiply P(A) by P(B) | Multiplique P(A) por P(B) | |
+| Compare with P(A∩B) | Compare com P(A∩B) | |
+| Find the chance of none | Ache a chance de nenhum | |
+| None | Nenhum | |
+| Divide happening by not happening | Divida ocorrer por não ocorrer | |
+| Log odds | Log da chance | |
+| Odds of A = {conta} | Chance de A = {conta} | |
+| The field “{campo}” takes a probability, from 0 to 1, like 0.4 | O campo “{campo}” pede uma probabilidade, de 0 a 1, como 0,4 | |
+| P(A∩B) cannot be greater than {evento}, which is {limite} | P(A∩B) não pode passar de {evento}, que é {limite} | |
+| The union would exceed 1: with this P(A) and P(B), P(A∩B) is at least {minimo} | A união passaria de 1: com esses P(A) e P(B), P(A∩B) é pelo menos {minimo} | |
+| P(B) must be greater than 0: nothing is conditional on the impossible | P(B) precisa ser maior que 0: não há condicional a algo impossível | |
+| P(B) is 0 with these values: B never happens, so there is no P(A\|B) | P(B) dá 0 com esses valores: B nunca acontece, e não há P(A\|B) | |
+| The field “n” takes an integer from 1 to 1000000000 | O campo “n” pede um inteiro de 1 a 1000000000 | |
+| P(A) must be less than 1: a certain event has no odds against it | P(A) precisa ser menor que 1: o certo não tem chance contra | |

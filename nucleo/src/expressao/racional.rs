@@ -66,6 +66,16 @@ impl Racional {
         Self::de_digitos(decimal.negativo, &decimal.digitos, ultimo)
     }
 
+    /// O decimal mais curto que volta ao mesmo `f64`: 0,1 vira 1/10, e não o
+    /// binário que o guarda. `valor` é finito.
+    pub fn do_digitado(valor: f64) -> Self {
+        let texto = format!("{:e}", valor.abs());
+        let (mantissa, expoente) = texto.split_once('e').unwrap_or((&texto, "0"));
+        let digitos: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+        let expoente = expoente.parse().unwrap_or(0);
+        Self::de_decimal(&Decimal::novo(valor < 0.0, &digitos, expoente))
+    }
+
     /// O valor exato de um `f64` finito.
     pub fn de_f64(valor: f64) -> Self {
         let bits = valor.abs().to_bits();

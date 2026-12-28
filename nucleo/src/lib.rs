@@ -3,6 +3,7 @@
 pub mod combinatoria;
 pub mod distribuicoes;
 pub mod especiais;
+pub(crate) mod eventos;
 pub mod expressao;
 pub mod formato;
 pub mod idioma;

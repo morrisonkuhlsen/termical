@@ -13,6 +13,8 @@ Until 1.0.0, a minor version may contain breaking changes.
 - Probability mode: 15 distributions, with `≤`, `<`, `≥`, `>`, from a to b, and quantiles. Each tail is
   computed directly, and the steps are shown ([#13]).
 - Plots in the terminal and in the window, with the region of the event shaded ([#13]).
+- Events mode: union, conditional, intersection, total probability, Bayes, complement, difference,
+  independence, at least one, and odds, with the steps. Impossible values are refused with the reason ([#14]).
 - In the terminal, `F9` switches to the complement and `F10` goes from a probability back to x.
 
 ### Changed
@@ -63,6 +65,7 @@ First version, under the name MK Calc.
 - English and Brazilian Portuguese.
 
 [#13]: https://github.com/morrisonkuhlsen/termical/issues/13
+[#14]: https://github.com/morrisonkuhlsen/termical/issues/14
 [#19]: https://github.com/morrisonkuhlsen/termical/issues/19
 [#21]: https://github.com/morrisonkuhlsen/termical/issues/21
 [#22]: https://github.com/morrisonkuhlsen/termical/issues/22

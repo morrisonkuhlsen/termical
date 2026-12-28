@@ -213,7 +213,7 @@ fn largura_visivel(largura: f64, tamanho: f64, sujeito: [&str; 2]) -> Result<(),
 
 /// Casas decimais da escrita mais curta que volta ao mesmo `f64`. Negativa quando
 /// o número acaba antes da unidade: −2 em 1300.
-fn casas(valor: f64) -> i32 {
+pub(crate) fn casas(valor: f64) -> i32 {
     let texto = format!("{valor:e}");
     let (mantissa, expoente) = texto.split_once('e').unwrap_or((&texto, "0"));
     let digitos = mantissa.bytes().filter(u8::is_ascii_digit).count() as i32;

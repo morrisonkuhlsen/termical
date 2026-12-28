@@ -109,6 +109,9 @@ Your language is missing? [Help translate it](docs/TRANSLATING.md): no Rust need
 - **Knows 15 distributions.** Normal, t, χ², F, uniform, exponential, gamma, beta, log-normal, Weibull, binomial,
   Poisson, geometric, negative binomial and hypergeometric: `P(X ≤ a)`, `<`, `≥`, `>`, from a to b, and quantiles,
   with the region shaded in a plot. Each tail is computed directly, so a tiny one is not rounded to zero.
+- **Handles events.** Union, intersection, conditional, difference, complement, total probability, Bayes, at least
+  one in n, odds, and whether two events are independent. `0.3 · 0.3` equals `0.09` here, and impossible values, like
+  P(A∩B) greater than P(A), are refused with the rule they break.
 - **Counts exactly.** Factorials, whole or down to a number (`60·59·…·55`), arrangements, combinations with and without repetition, circular
   permutations, derangements, multinomials, Stirling and Catalan numbers, with `n` up to 1000
   (200 for Stirling). 1000! does not overflow.
@@ -167,7 +170,8 @@ Found a wrong digit? Please [open an issue](https://github.com/morrisonkuhlsen/t
 
 - [x] Counting and expressions, in the terminal and in a window
 - [x] 15 probability distributions with quantiles and plots
-- [ ] Events, Bayes and random variables
+- [x] Events and Bayes
+- [ ] Random variables from a table
 - [ ] Descriptive statistics and regression
 - [ ] Confidence intervals and hypothesis tests
 - [ ] Matrices, ANOVA, chi-squared and Markov chains

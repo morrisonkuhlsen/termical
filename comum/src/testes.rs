@@ -39,7 +39,7 @@ fn comando(s: &mut Sorteio) -> Comando {
         26 => Comando::Campo(s.ate(6)),
         27..=30 => Comando::Funcao(s.ate(24)),
         31 | 32 => Comando::Extra(s.ate(4)),
-        33 => Comando::EscolheModo(s.ate(4)),
+        33 => Comando::EscolheModo(s.ate(5)),
         34 | 35 => Comando::MostraAba([Aba::Grafico, Aba::Passos, Aba::Historico][s.ate(3)]),
         36 | 37 => Comando::Restaura(s.ate(14)),
         38 => [

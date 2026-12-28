@@ -6,7 +6,7 @@
 
 use crate::distribuicoes::Distribuicao;
 use crate::modo::Erro;
-use crate::{combinatoria, especiais, expressao as analisador};
+use crate::{combinatoria, especiais, eventos, expressao as analisador};
 
 /// Funções em ponto flutuante. Formato dos argumentos: `docs/ESPEC.md`.
 #[must_use]
@@ -14,7 +14,25 @@ pub fn numerico(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
     if let ("ln_gama", &[x]) = (funcao, args) {
         return Some(Ok(vec![especiais::ln_gama(x)]));
     }
-    distribuicao(funcao, args).map(|r| r.map(|v| vec![v]))
+    let valor = evento(funcao, args).or_else(|| distribuicao(funcao, args));
+    valor.map(|r| r.map(|v| vec![v]))
+}
+
+/// Teclas do modo Eventos.
+fn evento(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
+    let exata = match (funcao, args) {
+        ("un", &[a, b, ab]) => eventos::uniao(a, b, ab).map(|u| u.valor),
+        ("cond", &[ab, b]) => eventos::condicional(ab, b),
+        ("inter", &[c, b]) => eventos::intersecao(c, b),
+        ("tot", &[a, c, d]) => eventos::total(a, c, d).map(|t| t.total),
+        ("bay", &[a, c, d]) => eventos::bayes(a, c, d).map(|(valor, _)| valor),
+        ("comp", &[a]) => eventos::complementar(a),
+        ("dif", &[a, ab]) => eventos::sem_b(a, ab),
+        ("odds", &[a]) => eventos::chance(a).map(|c| c.valor),
+        ("um", &[p, n]) => return Some(eventos::pelo_menos_um(p, n).map(|u| u.valor)),
+        _ => return None,
+    };
+    Some(exata.map(|v| v.para_f64().0))
 }
 
 /// `<D>.<função>`, com os parâmetros da distribuição e depois x ou p.

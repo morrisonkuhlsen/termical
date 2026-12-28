@@ -9,7 +9,7 @@
 
 mod medida;
 mod passos;
-mod racional;
+pub(crate) mod racional;
 mod valor;
 
 use crate::combinatoria;

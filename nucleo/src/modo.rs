@@ -187,6 +187,7 @@ pub trait Modo {
 pub fn modos() -> Vec<Box<dyn Modo>> {
     vec![
         Box::new(crate::modos::probabilidade::Probabilidade),
+        Box::new(crate::modos::eventos::Eventos),
         Box::new(crate::modos::contagem::Contagem),
         Box::new(crate::modos::expressao::Expressao),
     ]
@@ -202,7 +203,10 @@ mod testes {
     fn modos_abrem_com_os_padroes() {
         let modos = modos();
         let titulos: Vec<_> = modos.iter().map(|m| m.titulo()).collect();
-        assert_eq!(titulos, ["Probabilidade", "Contagem", "Expressão"]);
+        assert_eq!(
+            titulos,
+            ["Probabilidade", "Eventos", "Contagem", "Expressão"]
+        );
         assert_eq!(
             modos.iter().map(|m| m.id()).collect::<HashSet<_>>().len(),
             modos.len()

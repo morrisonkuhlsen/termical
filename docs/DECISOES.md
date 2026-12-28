@@ -33,6 +33,10 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. CR(0;0) = 1 e CR(0;k) = 0 para k > 0; permutação circular pede n ≥ 1.
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
+- Fase 3. As contas de Eventos saem em fração exata, dos decimais digitados: em `f64`, 0,3 · 0,3 não é 0,09, e "independentes?" responderia Não. Só "pelo menos um" fica em `f64`, por `ln_1p` e `exp_m1`.
+- Fase 3. Valor com mais de 12 casas veio da memória e chega arredondado. Aí, e só aí, a comparação aceita diferença relativa de 1e−12: P(A) = P(B) = 1/3 e P(A∩B) = 1/9 são independentes.
+- Fase 3. A tecla `Indep.` também recusa valores impossíveis juntos, como a união, em vez de responder Não. O protótipo não conferia.
+- Fase 3. Em Eventos, P(A) digitado numa tecla continua na seguinte. O p de "pelo menos um" é outro campo, porque é a chance de cada tentativa.
 - Fase 2. Em Probabilidade, `1−P` e `P→x` ficam no lugar de MS e MR, como na tela aprovada. No terminal, F6 e F7 continuam sendo a memória, e F9 e F10 são as duas teclas novas: F8 já copia.
 - Fase 2. O evento e o quantil são uma opção do modo (`Acao::Opcao`, `Modo::troca`), e não outra tecla escolhida: a interface acende as duas sem saber qual é o modo.
 - Fase 2. Cada distribuição guarda os próprios campos. O quantil tem dois, P(X ≤ x) = 0,95 e P(X > x) = 0,05, e `1−P` leva 1 − p de um para o outro: o x não muda. Nas discretas, se p veio da memória e 1 − p arredondado pediria outro k, vai a outra cauda do próprio k; o quantil não ganha folga, que faria errar um p = 1e−20. Se 1 − p não cabe num `f64`, como com p = 1e−20, a tecla fica apagada.

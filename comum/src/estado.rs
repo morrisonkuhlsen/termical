@@ -613,6 +613,12 @@ impl Estado {
         if self.com_exemplo() {
             entrada.lista.clear();
         }
+        self.poe_na_tabela(entrada);
+    }
+
+    /// Põe a linha dos campos no fim da lista de `entrada`, que vira a tabela.
+    /// Devolve se ela entrou; recusada, continua nos campos.
+    fn poe_na_tabela(&mut self, entrada: Entrada) -> bool {
         match self.modo().inclui(&entrada) {
             Ok(linha) => {
                 let mut tabela = entrada.lista;
@@ -626,10 +632,12 @@ impl Estado {
                 self.ativo = 0;
                 self.fresco = true;
                 self.muda_tabela(tabela);
+                true
             }
             Err(e) => {
                 self.resultado = Err(e);
                 self.recusada = true;
+                false
             }
         }
     }
@@ -652,6 +660,13 @@ impl Estado {
     }
 
     fn edita(&mut self, i: usize) {
+        // A linha que está nos campos, nova ou em correção, só existe ali: sem
+        // guardá-la antes, a escolhida a apagaria. Entra no fim, e por isso `i`
+        // continua valendo; pelo mesmo motivo o exemplo não sai aqui.
+        let pendente = (0..self.campos.len()).any(|c| !self.valor(c).is_empty());
+        if pendente && !self.poe_na_tabela(self.monta_entrada()) {
+            return;
+        }
         let linha = self.tira(i);
         for (campo, valor) in self.campos.iter().zip(linha.split(' ')) {
             let valores = &mut self.lembrancas[self.atual].valores;

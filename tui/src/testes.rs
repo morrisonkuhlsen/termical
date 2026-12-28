@@ -1001,6 +1001,9 @@ fn tabela_com_del_e_com_o_mouse() {
     assert_eq!(t.c.estado.tabela().len(), 3);
     t.clica("0,3");
     assert_eq!((t.c.estado.valor(0), t.c.estado.tabela().len()), ("1", 2));
+    // Outra linha em seguida: a primeira volta à tabela.
+    t.clica("0,4");
+    assert_eq!((t.c.estado.valor(0), t.c.estado.tabela().len()), ("2", 2));
     t.clica("Limpar tabela");
     assert!(t.c.estado.tabela().is_empty());
 }

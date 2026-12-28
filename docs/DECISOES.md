@@ -34,7 +34,7 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
 - Fase 3. Modo com tabela: os campos são a linha nova, `=` vira `Incluir` e não guarda no histórico, `Tirar` toma o lugar de MR, e a aba Valores o do Histórico, como no protótipo. No terminal, F7 continua sendo MR e F9 tira a última linha.
-- Fase 3. Enter com P(x) ainda vazio leva a P(x) em vez de reclamar: x, Enter, P(x), Enter inclui uma linha. Apertar uma linha da tabela a tira e a devolve aos campos, para corrigir.
+- Fase 3. Enter com P(x) ainda vazio leva a P(x) em vez de reclamar: x, Enter, P(x), Enter inclui uma linha. Apertar uma linha da tabela a tira e a devolve aos campos, para corrigir. Se já havia uma linha nos campos, ela entra antes na tabela; se não puder entrar, a troca é recusada, para nada sumir sem aviso.
 - Fase 3. O modo abre com uma tabela de exemplo, para abrir com um resultado, e a primeira linha incluída toma o lugar dela, como o primeiro dígito num campo.
 - Fase 3. As P(x) têm de somar exatamente 1 nos decimais digitados: 0,333 três vezes é recusado, com o que falta. Escolha do Dante. Com valor de mais de 12 casas, que veio da memória, aceita 1e−12 de diferença e divide pela soma.
 - Fase 3. x repetido se junta antes da conta: sem isso a entropia dependeria de como a tabela foi digitada.

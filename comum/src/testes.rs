@@ -120,6 +120,11 @@ fn sequencia(semente: u64, comandos: usize) {
         let acesas: Vec<&str> = teclas.filter(|t| e.acesa(t)).map(|t| t.id).collect();
         (e.atual(), valores, acesas)
     };
+    // As linhas da tabela e a que está nos campos.
+    let linhas_ao_todo = |e: &Estado| {
+        let nos_campos = (0..e.campos().len()).any(|i| !e.valor(i).is_empty());
+        e.tabela().len() + usize::from(nos_campos)
+    };
     let mut guardadas = Vec::new();
     for passo in 0..comandos {
         let c = comando(&mut s);
@@ -129,6 +134,7 @@ fn sequencia(semente: u64, comandos: usize) {
         let memoria = e.memoria();
         let historico = e.historico().clone();
         let linhas = e.tabela().len();
+        let ao_todo = linhas_ao_todo(&e);
         let com_exemplo = e.com_exemplo();
         e.executa(c);
         if !podia {
@@ -160,8 +166,12 @@ fn sequencia(semente: u64, comandos: usize) {
                 let incluiu = if com_exemplo { 1 } else { linhas + 1 };
                 assert!(agora == linhas || agora == incluiu, "{contexto}");
             }
-            Comando::Tira(_) | Comando::Edita(_) if podia => {
+            Comando::Tira(_) if podia => {
                 assert_eq!(e.tabela().len(), linhas - 1, "{contexto}");
+            }
+            // Corrigir passa linhas de um lugar a outro: nenhuma some.
+            Comando::Edita(_) if podia => {
+                assert_eq!(linhas_ao_todo(&e), ao_todo, "{contexto}");
             }
             Comando::Iguala if podia && e.resultado().is_ok() => {
                 let saida = e.resultado().as_ref().unwrap();
@@ -575,6 +585,54 @@ fn tabela_se_corrige() {
     assert!(visor(&e).starts_with("A tabela está vazia"));
     digita_na_tabela(&mut e, "7=1=");
     assert_eq!(visor(&e), "0", "a variância de uma constante");
+}
+
+/// A linha que está nos campos não some quando se escolhe outra.
+#[test]
+fn corrigir_outra_linha_guarda_a_dos_campos() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("va")));
+    // Em correção: volta à tabela.
+    e.executa(Comando::Edita(0));
+    e.executa(Comando::Edita(2));
+    assert_eq!((e.valor(0), e.valor(1), e.ativo()), ("3", "0,2", 0));
+    assert_eq!(e.tabela(), [["1", "0,3"], ["2", "0,4"], ["0", "0,1"]]);
+    e.executa(Comando::Iguala);
+    assert_eq!(visor(&e), "1,7");
+    // Nova: entra.
+    digita_na_tabela(&mut e, "9>0");
+    e.executa(Comando::Edita(0));
+    assert_eq!((e.valor(0), e.tabela().len()), ("1", 4));
+    assert_eq!(e.tabela()[3], ["9", "0"]);
+    // Que não pode entrar: a troca é recusada, e nada muda.
+    digita_na_tabela(&mut e, ">1,5");
+    let antes = e.tabela().concat().join(" ");
+    e.executa(Comando::Edita(0));
+    assert_eq!(visor(&e), "P(x) vai de 0 a 1, e a de x = 1 é 1,5");
+    assert_eq!((e.valor(0), e.valor(1)), ("1", "1,5"));
+    assert_eq!(e.tabela().concat().join(" "), antes);
+    // Pela metade, também.
+    e.executa(Comando::Limpa);
+    e.executa(Comando::Edita(0));
+    assert_eq!(visor(&e), "Preencha o campo “P(x)”");
+    assert_eq!(e.tabela().concat().join(" "), antes);
+    // Limpar os campos é desistir da linha.
+    e.executa(Comando::CampoAnterior);
+    e.executa(Comando::Limpa);
+    e.executa(Comando::Edita(0));
+    assert_eq!((e.valor(0), e.tabela().len()), ("2", 3));
+}
+
+/// Com o exemplo à vista, a linha nova não o apaga: a escolhida é dele.
+#[test]
+fn corrigir_o_exemplo_com_uma_linha_nova_nos_campos() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("va")));
+    digita_na_tabela(&mut e, "5>0");
+    e.executa(Comando::Edita(3));
+    assert_eq!((e.valor(0), e.valor(1)), ("3", "0,2"));
+    assert_eq!(e.tabela().len(), 4);
+    assert_eq!(e.tabela()[3], ["5", "0"]);
 }
 
 /// 1/3 pela memória chega arredondado e ainda assim soma 1.

@@ -32,8 +32,8 @@ pub fn mostra(ui: &mut Ui, q: &Quadro, saida: &Saida, visivel: f32) {
         Grafico::Barras { barras, destaque } => {
             desenha_barras(ui, q, plano, &finitos(barras), &finitos(destaque))
         }
-        // O contrato ainda não diz se `reta` é (inclinação, intercepto) ou o
-        // contrário: até lá ela não aparece.
+        // A reta, (inclinação, intercepto), é da Regressão, na fase 4: até lá
+        // nenhum modo a manda, e ela não aparece.
         Grafico::Dispersao { pontos, reta: _ } => dispersao(ui, q, plano, &finitos(pontos)),
     };
     let base = Stroke::new(tema::LINHA, q.cores.secundario);

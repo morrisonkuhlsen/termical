@@ -32,6 +32,8 @@ pub fn mostra(ui: &mut Ui, q: &Quadro, saida: &Saida, visivel: f32) {
         Grafico::Barras { barras, destaque } => {
             desenha_barras(ui, q, plano, &finitos(barras), &finitos(destaque))
         }
+        // O desenho vem com o modo Dados.
+        Grafico::Histograma { .. } => None,
         // A reta, (inclinação, intercepto), é da Regressão, na fase 4: até lá
         // nenhum modo a manda, e ela não aparece.
         Grafico::Dispersao { pontos, reta: _ } => dispersao(ui, q, plano, &finitos(pontos)),

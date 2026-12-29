@@ -168,6 +168,18 @@ fn conferir_grafico(grafico: &Grafico, contexto: &str) {
                 "barra repetida ({contexto})"
             );
         }
+        Grafico::Histograma {
+            de,
+            largura,
+            contagens,
+            media,
+        } => {
+            let ate = de + largura * contagens.len() as f64;
+            assert!(de.is_finite() && ate.is_finite(), "{contexto}");
+            assert!(*largura > 0.0 && de + largura > *de, "{contexto}");
+            assert!(contagens.iter().any(|c| *c > 0), "{contexto}");
+            assert!((*de..=ate).contains(media), "média fora ({contexto})");
+        }
         Grafico::Dispersao { pontos, .. } => {
             assert!(pontos.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
         }

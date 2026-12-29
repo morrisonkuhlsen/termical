@@ -1014,7 +1014,7 @@ fn grafico_sorteado_respeita_o_contrato() {
                 }
                 assert!(todas.iter().any(|p| p.1 > 0.0), "{contexto}");
             }
-            outro @ Grafico::Dispersao { .. } => panic!("{outro:?}"),
+            outro @ (Grafico::Histograma { .. } | Grafico::Dispersao { .. }) => panic!("{outro:?}"),
         }
     }
 }

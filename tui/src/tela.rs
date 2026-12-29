@@ -904,7 +904,8 @@ impl Terminal {
         if tabela.is_empty() {
             return linhas;
         }
-        let rotulos: Vec<&str> = self.estado.campos().iter().map(|c| &*c.rotulo).collect();
+        let campos = &self.estado.campos()[..self.estado.colunas()];
+        let rotulos: Vec<&str> = campos.iter().map(|c| &*c.rotulo).collect();
         let coluna = maximo.saturating_sub(2) / rotulos.len().max(1);
         let monta = |celulas: &[&str]| -> String {
             let celula = |t: &&str| {

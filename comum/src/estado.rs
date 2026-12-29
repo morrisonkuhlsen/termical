@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use nucleo::colagem::ler_colagem;
 use nucleo::expressao::nomes_em_simbolos;
 use nucleo::formato::{numero, para_campo};
 use nucleo::idioma::{frase, ingles, marca_decimal, separador};
@@ -205,6 +206,12 @@ impl Estado {
     /// O modo tem tabela: os campos são a linha nova, e `=` inclui.
     pub fn tem_tabela(&self) -> bool {
         self.modo().exemplo().is_some()
+    }
+
+    /// Quantos campos, a partir do primeiro, são a linha nova da tabela.
+    pub fn colunas(&self) -> usize {
+        let Lembranca { tecla, opcao, .. } = self.lembrancas[self.atual];
+        self.modo().colunas(tecla, opcao).min(self.campos.len())
     }
 
     /// As linhas da tabela, cada uma com um valor por campo.
@@ -600,7 +607,7 @@ impl Estado {
     /// ele: Enter depois de x leva a P(x).
     fn inclui(&mut self) {
         let vazio = |i: &usize| self.valor(*i).is_empty();
-        let n = self.campos.len();
+        let n = self.colunas();
         let primeiro = (0..n).find(vazio);
         if let Some(i) = primeiro
             && !(0..n).all(|i| vazio(&i))
@@ -626,7 +633,7 @@ impl Estado {
                     tabela.push('\n');
                 }
                 tabela.push_str(&linha);
-                for campo in &self.campos {
+                for campo in &self.campos[..self.colunas()] {
                     self.lembrancas[self.atual].valores.remove(&campo.id);
                 }
                 self.ativo = 0;
@@ -640,6 +647,64 @@ impl Estado {
                 false
             }
         }
+    }
+
+    /// Texto colado. Nos modos com tabela, uma lista entra inteira ou não entra;
+    /// um número só vai para o campo ativo, como em qualquer campo de número.
+    pub fn cola(&mut self, texto: &str) {
+        self.copiado = None;
+        self.esquece_a_recusa();
+        match self.tipo() {
+            None => {}
+            Some(TipoCampo::Texto) => {
+                for c in texto.chars() {
+                    self.digita(c);
+                }
+            }
+            Some(TipoCampo::Numero) => {
+                if let Err(e) = self.cola_numeros(texto) {
+                    self.resultado = Err(e);
+                    self.recusada = true;
+                }
+            }
+        }
+    }
+
+    fn cola_numeros(&mut self, texto: &str) -> Result<(), Erro> {
+        let valores = ler_colagem(texto, 1)?;
+        if let [valor] = &valores[..] {
+            // Inteiro, e não dígito a dígito: o limite do campo cortaria o fim, e o
+            // número seria outro.
+            self.escreve(para_campo(valor[0], TipoCampo::Numero));
+            self.fresco = true;
+            return Ok(());
+        }
+        if !self.tem_tabela() {
+            return Err(Erro(
+                frase(
+                    "Este campo pede um número só: cole um de cada vez",
+                    "This field takes a single number: paste one at a time",
+                )
+                .to_owned(),
+            ));
+        }
+        let colunas = self.colunas();
+        let mut entrada = self.monta_entrada();
+        if self.com_exemplo() {
+            entrada.lista.clear();
+        }
+        for linha in ler_colagem(texto, colunas)? {
+            for (campo, valor) in entrada.campos.iter_mut().zip(&linha) {
+                campo.1 = para_campo(*valor, TipoCampo::Numero);
+            }
+            let nova = self.modo().inclui(&entrada)?;
+            if !entrada.lista.is_empty() {
+                entrada.lista.push('\n');
+            }
+            entrada.lista.push_str(&nova);
+        }
+        self.muda_tabela(entrada.lista);
+        Ok(())
     }
 
     fn muda_tabela(&mut self, tabela: String) {
@@ -663,7 +728,7 @@ impl Estado {
         // A linha que está nos campos, nova ou em correção, só existe ali: sem
         // guardá-la antes, a escolhida a apagaria. Entra no fim, e por isso `i`
         // continua valendo; pelo mesmo motivo o exemplo não sai aqui.
-        let pendente = (0..self.campos.len()).any(|c| !self.valor(c).is_empty());
+        let pendente = (0..self.colunas()).any(|c| !self.valor(c).is_empty());
         if pendente && !self.poe_na_tabela(self.monta_entrada()) {
             return;
         }

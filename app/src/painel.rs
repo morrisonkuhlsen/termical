@@ -311,7 +311,10 @@ fn valores(ui: &mut Ui, q: &mut Quadro, estado: &Estado) {
             );
         }
     };
-    let rotulos: Vec<&str> = estado.campos().iter().map(|c| c.rotulo.as_str()).collect();
+    let rotulos: Vec<&str> = estado.campos()[..estado.colunas()]
+        .iter()
+        .map(|c| c.rotulo.as_str())
+        .collect();
     linha(ui, &rotulos, None);
     for (i, celulas) in tabela.iter().enumerate() {
         linha(ui, celulas, Some(i));

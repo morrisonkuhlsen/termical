@@ -51,7 +51,7 @@ pub fn desenha(grafico: &Grafico, colunas: usize, altura: usize) -> Option<Desen
             desenha_barras(&finitos(barras), &finitos(destaque), colunas)?
         }
         // Nuvem de pontos não cabe em colunas; o desenho dela é o da fase 4.
-        Grafico::Dispersao { .. } => return None,
+        Grafico::Histograma { .. } | Grafico::Dispersao { .. } => return None,
     };
     let linhas = (0..altura)
         .rev()

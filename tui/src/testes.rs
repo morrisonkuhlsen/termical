@@ -900,7 +900,7 @@ fn probabilidade_com_numeros_extremos() {
             let ha_evento = match grafico.unwrap() {
                 Grafico::Curva { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
                 Grafico::Barras { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
-                Grafico::Dispersao { .. } => false,
+                Grafico::Histograma { .. } | Grafico::Dispersao { .. } => false,
             };
             let destaque = crate::cores::cores(true, true).destaque;
             let pintou = t.cores_dos_blocos().contains(&destaque);

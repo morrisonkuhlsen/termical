@@ -53,7 +53,7 @@ impl Calculadora {
     fn separa_teclado(&mut self, entrada: &mut RawInput) {
         entrada.events.retain(|e| {
             let nossa = match e {
-                Event::Text(_) => true,
+                Event::Text(_) | Event::Paste(_) => true,
                 Event::Key { key, .. } => matches!(
                     key,
                     Key::Tab
@@ -102,6 +102,10 @@ impl Calculadora {
         for evento in std::mem::take(&mut self.fila) {
             match evento {
                 Event::Text(texto) => self.digita(&ctx, &texto),
+                Event::Paste(texto) if !self.estado.menu => {
+                    self.estado.cola(&texto);
+                    Self::solta_foco(&ctx);
+                }
                 Event::Key {
                     key,
                     pressed: true,

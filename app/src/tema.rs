@@ -78,6 +78,10 @@ pub const FOCO: f32 = 2.0;
 
 pub const BARRA: f32 = 56.0;
 pub const BOTAO_ICONE: f32 = 44.0;
+/// `MS` e o mínimo do valor da memória na barra, nos modos em que o teclado não
+/// tem as duas teclas. Com eles, o nome do modo ainda cabe na janela mínima.
+pub const GUARDA_NA_BARRA: f32 = 32.0;
+pub const MEMORIA_NA_BARRA: f32 = 42.0;
 pub const ICONE: f32 = 20.0;
 pub const TRACO_ICONE: f32 = 1.5;
 

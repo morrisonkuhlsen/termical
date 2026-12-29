@@ -11,6 +11,13 @@ Until 1.0.0, a minor version may contain breaking changes.
 ### Added
 
 - A `PKGBUILD` to install Termical on Arch Linux as a pacman package ([#20]).
+- In the window, `F6` and `F7` store and recall the memory in every mode. In Probability and Random variable,
+  where other keys take the place of `MS` and `MR`, they are in the top bar ([#34], [#42]).
+
+### Fixed
+
+- A quantile much larger than the standard deviation is shown with up to 15 digits: N(1000000, 0.001²) at 0.975
+  gives 1000000.00195996, not 1000000.002 ([#34]).
 
 ## [0.3.0] - 2026-12-28
 
@@ -80,6 +87,8 @@ First version, under the name MK Calc.
 [#22]: https://github.com/morrisonkuhlsen/termical/issues/22
 [#23]: https://github.com/morrisonkuhlsen/termical/issues/23
 [#24]: https://github.com/morrisonkuhlsen/termical/issues/24
+[#34]: https://github.com/morrisonkuhlsen/termical/issues/34
+[#42]: https://github.com/morrisonkuhlsen/termical/issues/42
 [Unreleased]: https://github.com/morrisonkuhlsen/termical/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/morrisonkuhlsen/termical/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/morrisonkuhlsen/termical/compare/b23414d...v0.2.0

@@ -45,6 +45,8 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 3. A tecla `Indep.` também recusa valores impossíveis juntos, como a união, em vez de responder Não. O protótipo não conferia.
 - Fase 3. Em Eventos, P(A) digitado numa tecla continua na seguinte. O p de "pelo menos um" é outro campo, porque é a chance de cada tentativa.
 - Fase 2. Em Probabilidade, `1−P` e `P→x` ficam no lugar de MS e MR, como na tela aprovada. No terminal, F6 e F7 continuam sendo a memória, e F9 e F10 são as duas teclas novas: F8 já copia.
+- Fase 2. Na janela, F6 e F7 são a memória, como no terminal. Em Probabilidade e na tabela, `MS` e o valor guardado são botões da barra; se falta largura, o valor perde algarismos, e nunca o expoente.
+- Fase 2. No quantil contínuo, com x mais de 1000 vezes maior que o desvio, o visor e a cópia mostram até 15 algarismos: na N(1000000; 0,001²), com 10, o x mostrado já era outra probabilidade. Na log-normal ficam só os que o erro de e^y garante.
 - Fase 2. O evento e o quantil são uma opção do modo (`Acao::Opcao`, `Modo::troca`), e não outra tecla escolhida: a interface acende as duas sem saber qual é o modo.
 - Fase 2. Cada distribuição guarda os próprios campos. O quantil tem dois, P(X ≤ x) = 0,95 e P(X > x) = 0,05, e `1−P` leva 1 − p de um para o outro: o x não muda. Nas discretas, se p veio da memória e 1 − p arredondado pediria outro k, vai a outra cauda do próprio k; o quantil não ganha folga, que faria errar um p = 1e−20. Se 1 − p não cabe num `f64`, como com p = 1e−20, a tecla fica apagada.
 - Fase 2. x − μ, 1 − p, máx. − mín. e a largura de a…b são calculados com os decimais digitados. Em `f64`, P(1 ≤ X ≤ 1,000000001) erraria já no 8º algarismo.

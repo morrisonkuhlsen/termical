@@ -8,6 +8,7 @@ use eframe::egui::epaint::{Mesh, Primitive};
 use eframe::egui::{Color32, ColorImage, Pos2, Rect, TextureId};
 
 use crate::testes::Bancada;
+use comum::estado::Comando;
 
 /// Pixels por ponto, como numa tela de alta densidade.
 const DENSIDADE: f32 = 2.0;
@@ -152,5 +153,11 @@ fn retrato() {
         grava(modo.id(), &mut b);
         b.tamanho.x = 400.0;
         grava(&format!("{}-estreita", modo.id()), &mut b);
+        b.app.estado.executa(Comando::GuardaMemoria);
+        if b.app.estado.memoria().is_some() {
+            grava(&format!("{}-memoria", modo.id()), &mut b);
+            b.tamanho = eframe::egui::Vec2::from(crate::tema::JANELA_MINIMA);
+            grava(&format!("{}-minima", modo.id()), &mut b);
+        }
     }
 }

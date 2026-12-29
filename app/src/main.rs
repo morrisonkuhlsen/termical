@@ -68,6 +68,8 @@ impl Calculadora {
                         | Key::Delete
                         | Key::PageUp
                         | Key::PageDown
+                        | Key::F6
+                        | Key::F7
                         | Key::F8
                 ),
                 _ => false,
@@ -299,6 +301,12 @@ impl Calculadora {
                         Comando::Apaga
                     },
                 );
+                Self::solta_foco(ctx);
+            }
+            // Como no terminal: valem também onde outra tecla tomou o lugar de MS ou MR.
+            Key::F6 if !menu => self.executa(ctx, Comando::GuardaMemoria),
+            Key::F7 if !menu => {
+                self.executa(ctx, Comando::UsaMemoria);
                 Self::solta_foco(ctx);
             }
             Key::F8 if !menu => {

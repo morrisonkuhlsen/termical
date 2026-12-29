@@ -48,6 +48,7 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 4. No terminal a dispersão é em braille, e as colunas do histograma se encostam: um vão de um caractere pareceria uma classe vazia.
 - Fase 4. A janela só desenha as linhas da tabela à vista, mais 8 em volta delas e da que tem o foco.
 - Fase 4. Número que não cabe na célula da tabela perde algarismos, nunca o expoente. Sem lugar nem para um, aparece `…`.
+- Fase 4. A referência de `dad.as` foi corrigida, com aprovação do Dante: a assimetria de 1000000,1 a 1000000,4 é 0, e o 3,12e−9 de antes era resíduo do SciPy em `f64`. O gerador agora usa 60 dígitos nela (g₁ de Joanes e Gill, 1998), o que mudou também a 16ª casa de dois outros casos.
 - Fase 3. Modo com tabela: os campos são a linha nova, `=` vira `Incluir` e não guarda no histórico, `Tirar` toma o lugar de MR, e a aba Valores o do Histórico, como no protótipo. No terminal, F7 continua sendo MR e F9 tira a última linha.
 - Fase 3. Enter com P(x) ainda vazio leva a P(x) em vez de reclamar: x, Enter, P(x), Enter inclui uma linha. Apertar uma linha da tabela a tira e a devolve aos campos, para corrigir. Se já havia uma linha nos campos, ela entra antes na tabela; se não puder entrar, a troca é recusada, para nada sumir sem aviso.
 - Fase 3. O modo abre com uma tabela de exemplo, para abrir com um resultado, e a primeira linha incluída toma o lugar dela, como o primeiro dígito num campo.

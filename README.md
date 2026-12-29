@@ -161,7 +161,7 @@ Your language is missing? [Help translate it](docs/TRANSLATING.md): no Rust need
 | `F5` · `F6` · `F7` | ± · store in memory · recall memory |
 | `F8` | copy the result; press again to copy it with the expression |
 | `F9` · `F10` | in Probability: the complement · from a probability back to x |
-| `Enter` · `F9` | in Random variable: add the row · remove the last one |
+| `Enter` · `F9` | in Random variable, Data and Regression: add the row · remove the last one |
 | `Delete` · `Backspace` | clear the field · delete |
 | `Ctrl+Q` | quit |
 
@@ -184,7 +184,7 @@ Found a wrong digit? Please [open an issue](https://github.com/morrisonkuhlsen/t
 - [x] Counting and expressions, in the terminal and in a window
 - [x] 15 probability distributions with quantiles and plots
 - [x] Events, Bayes and random variables
-- [ ] Descriptive statistics and regression
+- [x] Descriptive statistics and regression
 - [ ] Confidence intervals and hypothesis tests
 - [ ] Matrices, ANOVA, chi-squared and Markov chains
 - [x] Prebuilt binaries

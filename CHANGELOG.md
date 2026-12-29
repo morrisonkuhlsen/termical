@@ -15,7 +15,8 @@ Until 1.0.0, a minor version may contain breaking changes.
 - Regression mode: line, correlation, R², Spearman, prediction, residual error, t and p-value, with a scatter
   plot ([#15]).
 - Paste a list or two columns from a spreadsheet into any table. It goes in whole, or a message says which row
-  to correct ([#15]).
+  to correct. In English, put a space, a tab or `;` between values: `1,25` is refused, because it could be one
+  number or two ([#15]).
 - In the window, `F6` and `F7` store and recall the memory in every mode. In Probability and Random variable,
   where other keys take the place of `MS` and `MR`, they are in the top bar ([#34], [#42]).
 

@@ -11,8 +11,9 @@ use crate::modo::Erro;
 /// decimal é o ponto, toda vírgula separa. Uma primeira linha só de palavras é o
 /// cabeçalho da planilha e fica de fora.
 ///
-/// O que pode ser lido de dois jeitos é recusado: `1,200` em inglês, que é mil e
-/// duzentos ou dois valores, e em português a vírgula colada só ao valor de
+/// O que pode ser lido de dois jeitos é recusado: em inglês, a vírgula colada entre
+/// dois algarismos, porque `1,200` pode ser mil e duzentos e `1,25`, um e um quarto
+/// de quem usa vírgula decimal; em português a vírgula colada só ao valor de
 /// depois, como em `10 ,5`.
 ///
 /// # Errors
@@ -101,7 +102,7 @@ fn ambiguo(linha: &str) -> Option<String> {
             .filter(|t| !t.is_empty())
     };
     if ingles() {
-        if let Some(t) = pedacos(char::is_whitespace).find(|t| com_milhares(t, |c| c == ',')) {
+        if let Some(t) = pedacos(char::is_whitespace).find(|t| virgula_colada(t)) {
             return Some(t.to_owned());
         }
     } else {
@@ -117,7 +118,15 @@ fn ambiguo(linha: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// `1,234,567.8`: um grupo de até três algarismos e os outros de três.
+fn virgula_colada(texto: &str) -> bool {
+    let algarismo = |b: u8| b.is_ascii_digit();
+    texto
+        .as_bytes()
+        .windows(3)
+        .any(|t| algarismo(t[0]) && t[1] == b',' && algarismo(t[2]))
+}
+
+/// `1 234 567,8`: um grupo de até três algarismos e os outros de três.
 fn com_milhares(texto: &str, separa: impl Fn(char) -> bool) -> bool {
     let sem_sinal = texto.trim_start_matches(['+', '-', '−']);
     let inteiro = sem_sinal
@@ -137,10 +146,10 @@ fn dois_jeitos(texto: &str, linha: usize) -> Erro {
     let curto: String = texto.chars().take(20).collect();
     Erro(frase(
         format!(
-            "Na linha {linha}, “{curto}” pode ser um número ou dois: não separe os milhares e ponha um espaço ou ; entre os valores"
+            "Na linha {linha}, “{curto}” pode ser um número ou dois: use vírgula só nas casas decimais, não separe os milhares e ponha um espaço ou ; entre os valores"
         ),
         format!(
-            "In row {linha}, “{curto}” could be one number or two: do not separate thousands, and put a space or ; between values"
+            "In row {linha}, “{curto}” could be one number or two: use a point for decimals, do not separate thousands, and put a space or ; between values"
         ),
     ))
 }
@@ -185,7 +194,7 @@ mod testes {
         // O primeiro valor errado não passa por cabeçalho.
         assert!(um("1.5\n2").is_err());
         usar(Idioma::Ingles);
-        assert_eq!(um("1.5,2, -3"), Ok(vec![1.5, 2.0, -3.0]));
+        assert_eq!(um("1.5, 2, -3"), Ok(vec![1.5, 2.0, -3.0]));
         usar(Idioma::Portugues);
     }
 
@@ -224,14 +233,19 @@ mod testes {
             "7 -1,234,567",
             "1,200, 1,350",
             "$1,200",
+            "1,25\n2,5",
+            "1.234,56",
+            "3.5,1,200",
+            "1200,350,1.5",
         ] {
             assert!(um(texto).is_err(), "{texto:?}");
         }
         assert!(ler_colagem("1,234\n2,345", 2).is_err());
-        assert_eq!(um("1200,350,1.5"), Ok(vec![1200.0, 350.0, 1.5]));
+        assert!(ler_colagem("x,y\n1,2.1", 2).is_err());
+        assert_eq!(um("1200, 350;1.5"), Ok(vec![1200.0, 350.0, 1.5]));
         assert_eq!(um("10 ,5 ,7"), Ok(vec![10.0, 5.0, 7.0]));
         let pares = Ok(vec![vec![1.0, 2.1], vec![2.0, 300.0]]);
-        assert_eq!(ler_colagem("x,y\n1,2.1\n2, 300", 2), pares);
+        assert_eq!(ler_colagem("x,y\n1, 2.1\n2;300", 2), pares);
         usar(Idioma::Portugues);
     }
 

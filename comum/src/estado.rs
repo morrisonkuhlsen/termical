@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 
 use nucleo::colagem::ler_colagem;
 use nucleo::expressao::nomes_em_simbolos;
-use nucleo::formato::{numero, para_campo};
+use nucleo::formato::{ler_numero, numero, para_campo};
 use nucleo::idioma::{frase, ingles, marca_decimal, separador};
 use nucleo::modo::{Acao, Campo, Entrada, Erro, Modo, Resultado, Saida, Tecla, TipoCampo};
 
@@ -819,10 +819,27 @@ impl Estado {
 
 pub const ALGARISMOS_INTERVALO: usize = 7;
 pub const ALGARISMOS_MATRIZ: usize = 4;
+/// Os que distinguem qualquer `f64`.
+const ALGARISMOS_F64: usize = 17;
 
 /// Com o sinal de menos do teclado, que planilhas e programas entendem.
 pub fn para_colar(texto: &str) -> String {
     texto.replace('−', "-")
+}
+
+/// O número da tabela com os algarismos que `cabe` aceita. Cortar o fim esconderia
+/// o expoente, e 1,23e−7 pareceria 1,23. Sem lugar nem para um algarismo, `…`.
+pub fn valor_que_cabe(texto: &str, cabe: impl Fn(&str) -> bool) -> String {
+    if cabe(texto) {
+        return texto.to_owned();
+    }
+    let menores = ler_numero("", texto).ok().and_then(|valor| {
+        (1..=ALGARISMOS_F64)
+            .rev()
+            .map(|n| numero(valor, n))
+            .find(|t| cabe(t))
+    });
+    menores.unwrap_or_else(|| "…".to_owned())
 }
 
 /// Resultado numa linha só.

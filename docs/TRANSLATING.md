@@ -389,11 +389,11 @@ text. Please comment on the issue before starting, so two people do not do the s
 | Add to the table | Incluir na tabela | |
 | Remove | Tirar | |
 | Remove the last row | Tirar a última linha | |
-| Example. The first row you add replaces it. | Exemplo. A primeira linha incluída toma o lugar dele. | |
-| Fill in the fields and press Add. | Preencha os campos e aperte Incluir. | |
-| Fill in the fields and press Enter. | Preencha os campos e aperte Enter. | |
-| Press a row to correct it. | Aperte uma linha para corrigir. | |
-| Click a row to correct it. | Clique numa linha para corrigir. | |
+| Example. The first row you add, or a list you paste, replaces it. | Exemplo. A primeira linha incluída ou uma lista colada toma o lugar dele. | |
+| Fill in the fields and press Add, or paste a list. | Preencha os campos e aperte Incluir, ou cole uma lista. | |
+| Fill in the fields and press Enter, or paste a list. | Preencha os campos e aperte Enter, ou cole uma lista. | |
+| Press a row to correct it. A pasted list goes at the end. | Aperte uma linha para corrigir. Uma lista colada entra no fim. | |
+| Click a row to correct it. A pasted list goes at the end. | Clique numa linha para corrigir. Uma lista colada entra no fim. | |
 | Correct | Corrigir | |
 | correct | corrige | |
 | remove | tira | |

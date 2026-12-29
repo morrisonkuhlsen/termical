@@ -39,6 +39,9 @@ pub struct Quadro {
     pub cores: &'static Cores,
     pub botoes: Vec<Registro>,
     pub pedidos: Vec<Comando>,
+    /// O botão com foco ao começar o quadro. A tabela comprida só desenha uma
+    /// parte, e a linha dele tem de estar nela para o foco não se perder.
+    pub foco: Option<Comando>,
 }
 
 pub struct Botao<'a> {

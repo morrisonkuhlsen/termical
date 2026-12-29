@@ -2,14 +2,14 @@
 
 use eframe::egui::epaint::Mesh;
 use eframe::egui::{
-    Color32, Id, Pos2, Rect, Role, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2,
+    Color32, Id, Pos2, Rangef, Rect, Role, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2,
 };
 use nucleo::idioma::frase;
 use nucleo::modo::{Grafico, Saida};
 
 use crate::botao::Quadro;
 use crate::tema::{self, Peso};
-use comum::eixo::{Eixo, finitos, menor_vao, topo};
+use comum::eixo::{Eixo, Plano, faixa_do_histograma, finitos, menor_vao, topo};
 
 /// `visivel` é a altura do painel: num painel baixo o gráfico encolhe, para os
 /// fatos aparecerem sem rolar.
@@ -32,18 +32,37 @@ pub fn mostra(ui: &mut Ui, q: &Quadro, saida: &Saida, visivel: f32) {
         Grafico::Barras { barras, destaque } => {
             desenha_barras(ui, q, plano, &finitos(barras), &finitos(destaque))
         }
-        // O desenho vem com o modo Dados.
-        Grafico::Histograma { .. } => None,
-        // A reta, (inclinação, intercepto), é da Regressão, na fase 4: até lá
-        // nenhum modo a manda, e ela não aparece.
-        Grafico::Dispersao { pontos, reta: _ } => dispersao(ui, q, plano, &finitos(pontos)),
+        Grafico::Histograma {
+            de,
+            largura,
+            contagens,
+            media,
+        } => {
+            let eixo = faixa_do_histograma(*de, *largura, contagens.len());
+            if let Some(eixo) = eixo {
+                histograma(ui, q, plano, eixo, contagens, *media);
+            }
+            eixo
+        }
+        Grafico::Dispersao { pontos, reta } => {
+            dispersao(ui, q, nuvem(plano), &finitos(pontos), *reta)
+        }
     };
     let base = Stroke::new(tema::LINHA, q.cores.secundario);
     ui.painter().hline(plano.x_range(), plano.bottom(), base);
     if let Some(eixo) = eixo {
         let inteiros = matches!(grafico, Grafico::Barras { .. });
-        marcas(ui, q, plano, eixo, inteiros);
+        let faixa = match grafico {
+            Grafico::Dispersao { .. } => nuvem(plano).x_range(),
+            _ => plano.x_range(),
+        };
+        marcas(ui, q, plano, faixa, eixo, inteiros);
     }
+}
+
+/// Onde ficam os centros dos pontos: o círculo inteiro cabe no plano.
+fn nuvem(plano: Rect) -> Rect {
+    plano.shrink(tema::FOLGA_NUVEM)
 }
 
 /// Do plano dos dados para a tela, com y a partir do zero embaixo.
@@ -133,27 +152,79 @@ fn desenha_barras(
     Some(eixo)
 }
 
-fn dispersao(ui: &Ui, q: &Quadro, plano: Rect, pontos: &[(f64, f64)]) -> Option<Eixo> {
-    let eixo = Eixo::novo(pontos.iter().map(|p| p.0))?;
-    // Aqui y não é probabilidade: pode ser negativo e não começa em zero.
-    let alturas = Eixo::novo(pontos.iter().map(|p| p.1))?;
-    let dentro = plano.shrink(tema::PONTO);
-    for (x, y) in pontos {
-        let onde = pos2(
-            plano.left() + eixo.fracao(*x) as f32 * plano.width(),
-            dentro.bottom() - alturas.fracao(*y) as f32 * dentro.height(),
+/// A altura sai da contagem e o lugar, da ordem da classe.
+fn histograma(ui: &Ui, q: &Quadro, plano: Rect, eixo: Eixo, contagens: &[u32], media: f64) {
+    let maior = contagens.iter().copied().max().unwrap_or(0).max(1);
+    let livre = plano.height() - tema::CURVA;
+    let passo = plano.width() / contagens.len() as f32;
+    let vao = tema::VAO_COLUNAS.min(passo * tema::PARTE_VAO);
+    for (i, contagem) in contagens.iter().enumerate().filter(|(_, c)| **c > 0) {
+        let altura = (f64::from(*contagem) / f64::from(maior)) as f32 * livre;
+        let esquerda = plano.left() + i as f32 * passo;
+        let coluna = Rect::from_x_y_ranges(
+            esquerda + vao / 2.0..=esquerda + passo - vao / 2.0,
+            plano.bottom() - altura.max(tema::COLUNA_MINIMA)..=plano.bottom(),
         );
-        ui.painter().circle_filled(onde, tema::PONTO, q.cores.texto);
+        ui.painter().rect_filled(coluna, 0.0, q.cores.barra);
     }
-    Some(eixo)
+    if media.is_finite() {
+        // O traço inteiro fica no plano, mesmo com a média na borda.
+        let dentro = plano.shrink(tema::CURVA / 2.0);
+        let x = plano.left() + eixo.fracao(media) as f32 * plano.width();
+        let x = x.clamp(dentro.left(), dentro.right());
+        let traco = Stroke::new(tema::CURVA, q.cores.destaque);
+        ui.painter().vline(x, plano.y_range(), traco);
+    }
 }
 
-fn marcas(ui: &Ui, q: &Quadro, plano: Rect, eixo: Eixo, inteiros: bool) {
+fn dispersao(
+    ui: &Ui,
+    q: &Quadro,
+    dentro: Rect,
+    pontos: &[(f64, f64)],
+    reta: Option<(f64, f64)>,
+) -> Option<Eixo> {
+    // Aqui y não é probabilidade: pode ser negativo e não começa em zero.
+    let plano = Plano::novo(pontos, reta)?;
+    let onde = |(x, y): (f64, f64)| {
+        pos2(
+            dentro.left() + x as f32 * dentro.width(),
+            dentro.bottom() - y as f32 * dentro.height(),
+        )
+    };
+    let desenha_reta = || {
+        if let Some((esquerda, direita)) = plano.reta() {
+            let pontas = [onde((0.0, esquerda)), onde((1.0, direita))];
+            let traco = Stroke::new(tema::CURVA, q.cores.destaque);
+            ui.painter().line_segment(pontas, traco);
+        }
+    };
+    let muitos = pontos.len() > tema::POUCOS_PONTOS;
+    let raio = if muitos {
+        tema::PONTO_MIUDO
+    } else {
+        tema::PONTO
+    };
+    if !muitos {
+        desenha_reta();
+    }
+    for p in pontos {
+        let centro = onde(plano.lugar(*p));
+        ui.painter().circle_filled(centro, raio, q.cores.texto);
+    }
+    if muitos {
+        desenha_reta();
+    }
+    Some(plano.x)
+}
+
+/// `faixa` é o trecho da largura do plano que o eixo ocupa.
+fn marcas(ui: &Ui, q: &Quadro, plano: Rect, faixa: Rangef, eixo: Eixo, inteiros: bool) {
     let cor = q.cores.secundario;
     let monta = |(x, texto): &(f64, String)| {
         let job = tema::trabalho(ui.ctx(), texto, tema::T_APOIO, Peso::Normal, cor);
         let galera = ui.painter().layout_job(job);
-        let centro = plano.left() + eixo.fracao(*x) as f32 * plano.width();
+        let centro = faixa.min + eixo.fracao(*x) as f32 * faixa.span();
         // As das pontas ficam dentro do painel.
         let ultimo = (plano.right() - galera.size().x).max(plano.left());
         let esquerda = (centro - galera.size().x / 2.0).clamp(plano.left(), ultimo);

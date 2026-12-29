@@ -1,6 +1,6 @@
 //! O desenho. Lê o estado e anota onde cada coisa clicável ficou.
 
-use comum::estado::{ALGARISMOS_MATRIZ, Aba, Comando, em_texto};
+use comum::estado::{ALGARISMOS_MATRIZ, Aba, Comando, em_texto, valor_que_cabe};
 use nucleo::formato::numero;
 use nucleo::idioma::{frase, marca_decimal};
 use nucleo::modo::{Resultado, Saida};
@@ -787,7 +787,9 @@ impl Terminal {
         if let Some(d) = desenho.and_then(|g| grafico::desenha(g, maximo, altura)) {
             let estilo = |cor| match cor {
                 Cor::Fora => Style::new().fg(c.barra),
-                Cor::Evento => Style::new().fg(c.destaque),
+                Cor::Evento | Cor::Media | Cor::Reta => Style::new().fg(c.destaque),
+                Cor::MediaNaColuna => Style::new().fg(c.destaque).bg(c.barra),
+                Cor::Ponto => Style::new().fg(c.texto),
             };
             let colunas = d.linhas.into_iter().map(|l| {
                 let partes = l.into_iter().map(|(texto, cor)| (texto, estilo(cor)));
@@ -882,18 +884,18 @@ impl Terminal {
         let tabela = self.estado.tabela();
         let aviso = if self.estado.com_exemplo() {
             frase(
-                "Exemplo. A primeira linha incluída toma o lugar dele.",
-                "Example. The first row you add replaces it.",
+                "Exemplo. A primeira linha incluída ou uma lista colada toma o lugar dele.",
+                "Example. The first row you add, or a list you paste, replaces it.",
             )
         } else if tabela.is_empty() {
             frase(
-                "Preencha os campos e aperte Enter.",
-                "Fill in the fields and press Enter.",
+                "Preencha os campos e aperte Enter, ou cole uma lista.",
+                "Fill in the fields and press Enter, or paste a list.",
             )
         } else {
             frase(
-                "Clique numa linha para corrigir.",
-                "Click a row to correct it.",
+                "Clique numa linha para corrigir. Uma lista colada entra no fim.",
+                "Click a row to correct it. A pasted list goes at the end.",
             )
         };
         let mut linhas: Vec<Trecho> = quebra(aviso, maximo)
@@ -907,15 +909,15 @@ impl Terminal {
         let campos = &self.estado.campos()[..self.estado.colunas()];
         let rotulos: Vec<&str> = campos.iter().map(|c| &*c.rotulo).collect();
         let coluna = maximo.saturating_sub(2) / rotulos.len().max(1);
-        let monta = |celulas: &[&str]| -> String {
-            let celula = |t: &&str| {
-                let t = corta(t, coluna.saturating_sub(1), 1).concat();
-                format!("{t:>coluna$}")
-            };
+        let livre = coluna.saturating_sub(1);
+        let monta = |celulas: &[&str], ajusta: &dyn Fn(&str) -> String| -> String {
+            let celula = |t: &&str| format!("{:>coluna$}", ajusta(t));
             celulas.iter().map(celula).collect()
         };
+        let nome = |t: &str| corta(t, livre, 1).concat();
+        let valor = |t: &str| valor_que_cabe(t, |t| largura(t) <= livre);
         linhas.push(simples(
-            format!("  {}", monta(&rotulos)),
+            format!("  {}", monta(&rotulos, &nome)),
             c.secundario,
             None,
         ));
@@ -923,7 +925,7 @@ impl Terminal {
             let escolhida = self.foco == Foco::Valores(i);
             let marca = if escolhida { "┃ " } else { "  " };
             let cor = if escolhida { c.destaque } else { c.texto };
-            let texto = format!("{marca}{}", monta(celulas));
+            let texto = format!("{marca}{}", monta(celulas, &valor));
             linhas.push(simples(texto, cor, Some(Comando::Edita(i))));
         }
         linhas.push(simples(String::new(), c.texto, None));

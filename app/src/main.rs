@@ -124,6 +124,7 @@ impl Calculadora {
             cores: tema::cores(escuro),
             botoes: Vec::new(),
             pedidos: Vec::new(),
+            foco: self.com_foco(&ctx).map(|b| b.comando),
         };
         self.desenha(ui, &mut q);
         self.botoes = q.botoes;

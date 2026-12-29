@@ -1,4 +1,4 @@
-//! Escala e marcas do eixo x, em números redondos.
+//! Escala dos gráficos, e as marcas do eixo x em números redondos.
 
 use nucleo::formato::numero;
 
@@ -8,6 +8,8 @@ const MARCAS: f64 = 5.0;
 const ALGARISMOS: usize = 6;
 /// Folga do arredondamento ao contar passos: 0,3 ÷ 0,1 dá 2,9999….
 const FOLGA: f64 = 1e-9;
+/// Diferença, relativa ao valor, que é só arredondamento.
+const RUIDO: f64 = 64.0 * f64::EPSILON;
 
 /// Faixa de x à vista, sempre com `de < ate`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,9 +39,24 @@ impl Eixo {
         // Longe do zero, somar 1 a um número enorme não muda nada.
         let respiro = 1.0_f64.max(de.abs() * FOLGA);
         Self {
-            de: de - respiro,
-            ate: ate + respiro,
+            de: (de - respiro).max(f64::MIN),
+            ate: (ate + respiro).min(f64::MAX),
         }
+    }
+
+    /// Valores iguais a menos do arredondamento contam como um só, no meio. Sem
+    /// isso, pontos na mesma altura e a reta deles iriam para bordas opostas.
+    fn sem_ruido(self) -> Self {
+        let maior = self.de.abs().max(self.ate.abs());
+        if self.ate - self.de > maior * RUIDO {
+            return self;
+        }
+        let meio = self.de / 2.0 + self.ate / 2.0;
+        Self {
+            de: meio,
+            ate: meio,
+        }
+        .com_folga(0.0)
     }
 
     /// Posição de `x` na faixa, de 0 a 1.
@@ -116,6 +133,59 @@ impl Eixo {
             .collect();
         marcas.dedup_by(|a, b| a.1 == b.1);
         marcas
+    }
+}
+
+/// Faixa de um histograma de `classes` colunas a partir de `de`. `None` sem
+/// nenhuma, ou com largura que não dá para desenhar.
+///
+/// Quem desenha põe a coluna i na fração i ÷ `classes`: longe do zero, somar a
+/// largura a cada borda deixaria colunas de tamanhos diferentes.
+pub fn faixa_do_histograma(de: f64, largura: f64, classes: usize) -> Option<Eixo> {
+    if classes == 0 || !de.is_finite() || !largura.is_finite() || largura <= 0.0 {
+        return None;
+    }
+    let ate = largura.mul_add(classes as f64, de).min(f64::MAX);
+    Eixo::novo([de, ate].into_iter())
+}
+
+/// Plano da dispersão. A faixa vertical inclui a reta, e por isso nem ela nem os
+/// pontos são cortados.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Plano {
+    pub x: Eixo,
+    y: Eixo,
+    /// Altura da reta nas duas pontas do eixo x.
+    reta: Option<(f64, f64)>,
+}
+
+impl Plano {
+    /// `reta` é (inclinação, intercepto). `None` sem nenhum ponto.
+    pub fn novo(pontos: &[(f64, f64)], reta: Option<(f64, f64)>) -> Option<Self> {
+        let x = Eixo::novo(pontos.iter().map(|p| p.0))?;
+        // Um arredondamento só: com x perto de 1e6 e inclinação grande as duas
+        // parcelas quase se cancelam, e o produto sozinho pode nem caber em `f64`.
+        let altura = |(inclinacao, intercepto): (f64, f64), x| inclinacao.mul_add(x, intercepto);
+        let reta = reta
+            .map(|r| (altura(r, x.de), altura(r, x.ate)))
+            .filter(|(a, b)| a.is_finite() && b.is_finite());
+        let da_reta = reta.into_iter().flat_map(|(a, b)| [a, b]);
+        let y = Eixo::novo(pontos.iter().map(|p| p.1).chain(da_reta))?;
+        Some(Self {
+            x,
+            y: y.sem_ruido(),
+            reta,
+        })
+    }
+
+    /// Lugar do ponto, de 0 a 1 em cada eixo, com o y crescendo para cima.
+    pub fn lugar(self, (x, y): (f64, f64)) -> (f64, f64) {
+        (self.x.fracao(x), self.y.fracao(y))
+    }
+
+    /// Alturas, de 0 a 1, da reta na ponta esquerda e na direita.
+    pub fn reta(self) -> Option<(f64, f64)> {
+        self.reta.map(|(a, b)| (self.y.fracao(a), self.y.fracao(b)))
     }
 }
 

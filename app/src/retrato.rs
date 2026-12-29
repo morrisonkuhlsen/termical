@@ -144,6 +144,23 @@ fn retrato() {
             grava(&format!("{tecla}-{tema}"), &mut b);
         }
     }
+    for tecla in [
+        "reta", "hist", "raro", "milhão", "nuvem", "negativa", "plana",
+    ] {
+        for escuro in [false, true] {
+            let mut b = Bancada::lista(tecla);
+            b.app.estado.escuro = Some(escuro);
+            let tema = if escuro { "escuro" } else { "claro" };
+            grava(&format!("lista-{tecla}-{tema}"), &mut b);
+        }
+    }
+    let mut b = Bancada::com_linhas(1000);
+    grava("tabela-mil", &mut b);
+    b.tamanho = eframe::egui::vec2(680.0, 560.0);
+    grava("tabela-mil-baixa", &mut b);
+    let mut b = Bancada::lista("hist");
+    b.tamanho = eframe::egui::Vec2::from(crate::tema::JANELA_MINIMA);
+    grava("lista-minima", &mut b);
     let mut b = Bancada::grafica("sino");
     b.tamanho = eframe::egui::vec2(680.0, 560.0);
     grava("baixa", &mut b);

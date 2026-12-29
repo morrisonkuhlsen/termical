@@ -3,6 +3,7 @@
 Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova em cima.
 
 - Uma tag `v1.2.3` compila e publica o programa de terminal para cinco alvos. O arquivo não leva a versão no nome, para o link do README valer sempre. A janela ainda não entra. Só runners gratuitos e nenhum artefato guardado no Actions, a pedido do Dante.
+- O `PKGBUILD` do Arch fica em `empacotamento/aur/termical-bin/` e baixa o binário do release. A cada versão, depois de publicado o release, mudam `pkgver` e as duas somas, e o `.SRCINFO` sai de `makepkg --printsrcinfo`. O cadastro no AUR estava fechado em 2026-12-28; quando reabrir, é esta pasta que vai para lá.
 - A tecla `n·…·m` é o fatorial que para num número: 60 até 55. Vale o mesmo que `A(60;6)`, mas a pessoa diz onde parar, e não quantos fatores quer. Pedido do Dante.
 - `sqrt`, `phi` e `pi` viram o símbolo já no campo, para a pessoa ver o que a calculadora entendeu. `P(n;k)` fica como foi digitado, e a conta e os passos mostram `A`, o nome da tecla.
 - F8 copia, na janela e no terminal; Ctrl+C no terminal já é sair. O texto copiado leva o menos do teclado, que planilhas e programas entendem. No terminal vai por OSC 52, e não há como saber se ele obedeceu.

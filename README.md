@@ -49,6 +49,16 @@ mkdir -p ~/.local/bin
 curl -fsSL https://github.com/morrisonkuhlsen/termical/releases/latest/download/termical-x86_64-unknown-linux-musl.tar.gz | tar xz -C ~/.local/bin termical
 ```
 
+**Arch Linux**, as a package that pacman tracks (needs `base-devel`):
+
+```sh
+mkdir -p /tmp/termical-bin && cd /tmp/termical-bin
+curl -fsSLO https://raw.githubusercontent.com/morrisonkuhlsen/termical/main/empacotamento/aur/termical-bin/PKGBUILD
+makepkg -si
+```
+
+It is not on the AUR yet. To upgrade, run the same commands again; to remove it, `sudo pacman -R termical-bin`.
+
 **macOS** (use `x86_64` instead of `aarch64` on Intel):
 
 ```sh

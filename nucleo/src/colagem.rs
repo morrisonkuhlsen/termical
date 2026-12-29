@@ -38,14 +38,16 @@ pub fn ler_colagem(texto: &str, colunas: usize) -> Result<Vec<Vec<f64>>, Erro> {
         .collect();
     // Planilhas escrevem a potência com E maiúsculo.
     let numero = |texto: &str| ler_numero("", &texto.replace('E', "e")).ok();
-    // Só palavra é título: "1.5" no lugar de "1,5" ou um valor que falta são erros
-    // a mostrar, e não linhas a pular.
-    let titulo = |t: &&str| {
-        t.contains(char::is_alphabetic)
-            && !t.contains(|c: char| c.is_ascii_digit() || c == '#')
-            && !["na", "n/a", "nan", "null"].contains(&&*t.to_lowercase())
+    // Título tem palavra e nenhum algarismo, como "Taxa %": "1.5" no lugar de "1,5"
+    // ou um valor que falta são erros a mostrar, e não linhas a pular.
+    let falta = |t: &&str| {
+        t.contains(|c: char| c.is_ascii_digit() || c == '#')
+            || ["na", "n/a", "nan", "null"].contains(&&*t.to_lowercase())
     };
-    if linhas.len() > 1 && linhas[0].1.iter().all(titulo) {
+    let titulo = |textos: &[&str]| {
+        textos.iter().any(|t| t.contains(char::is_alphabetic)) && !textos.iter().any(falta)
+    };
+    if linhas.len() > 1 && titulo(&linhas[0].1) {
         linhas.remove(0);
     }
     if linhas.is_empty() {
@@ -207,6 +209,10 @@ mod testes {
         assert_eq!(um("3\n,5\n7"), Ok(vec![3.0, 0.5, 7.0]));
         assert_eq!(um("10\u{a0}20 , 30"), Ok(vec![10.0, 20.0, 30.0]));
         assert_eq!(um("\u{feff}1E3 2,5E-07"), Ok(vec![1000.0, 2.5e-7]));
+        for titulo in ["Taxa %", "Preço / un", "Receita (R$)", "x"] {
+            let texto = format!("{titulo}\n1\n2");
+            assert_eq!(um(&texto), Ok(vec![1.0, 2.0]), "{titulo}");
+        }
         for falta in ["NA\n1\n2", "-\n1\n2", "#N/D\n1\n2"] {
             assert!(um(falta).is_err(), "{falta}");
         }

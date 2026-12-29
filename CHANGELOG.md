@@ -11,11 +11,18 @@ Until 1.0.0, a minor version may contain breaking changes.
 ### Added
 
 - A `PKGBUILD` to install Termical on Arch Linux as a pacman package ([#20]).
+- Data mode: 15 measures of a list, from mean and quartiles to skewness and kurtosis, with a histogram ([#15]).
+- Regression mode: line, correlation, R², Spearman, prediction, residual error, t and p-value, with a scatter
+  plot ([#15]).
+- Paste a list or two columns from a spreadsheet into any table. It goes in whole, or a message says which row
+  to correct ([#15]).
 - In the window, `F6` and `F7` store and recall the memory in every mode. In Probability and Random variable,
   where other keys take the place of `MS` and `MR`, they are in the top bar ([#34], [#42]).
 
 ### Fixed
 
+- A long number pasted into a field is no longer cut at the field limit.
+- In the terminal, a number too wide for its table cell loses digits instead of its exponent ([#42]).
 - A quantile much larger than the standard deviation is shown with up to 15 digits: N(1000000, 0.001²) at 0.975
   gives 1000000.00195996, not 1000000.002 ([#34]).
 
@@ -81,6 +88,7 @@ First version, under the name MK Calc.
 
 [#13]: https://github.com/morrisonkuhlsen/termical/issues/13
 [#14]: https://github.com/morrisonkuhlsen/termical/issues/14
+[#15]: https://github.com/morrisonkuhlsen/termical/issues/15
 [#19]: https://github.com/morrisonkuhlsen/termical/issues/19
 [#20]: https://github.com/morrisonkuhlsen/termical/issues/20
 [#21]: https://github.com/morrisonkuhlsen/termical/issues/21

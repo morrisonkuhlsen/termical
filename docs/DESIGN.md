@@ -35,6 +35,7 @@ Minimalista, a pedido do Dante depois de ver a primeira janela; onde as telas em
 | barras fora do evento | #acb0be | #585b70 |
 | erro | #b00d2f | #f38ba8 |
 
+No histograma, colunas na cor das barras com vão de 1, e classe com contagem tem pelo menos 3 de altura. Na dispersão, pontos na cor do texto.
 Uma cor de destaque só: tecla ativa, `=`, região do evento, reta e média.
 
 ## Letra

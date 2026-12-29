@@ -34,6 +34,20 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. CR(0;0) = 1 e CR(0;k) = 0 para k > 0; permutação circular pede n ≥ 1.
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
+- Fase 4. Dados e Regressão calculam em fração exata dos decimais digitados: 1000000,1 e 1000000,2 dão os mesmos algarismos que 0,1 e 0,2, e a soma dos resíduos nunca sai negativa.
+- Fase 4. Valor com 15 algarismos ou mais e mais de 12 casas, ou com 17 algarismos, veio de outra conta: vale com erro de meia unidade no 15º algarismo. O visor corta o que esse erro não garante, e a memória leva o mesmo número.
+- Fase 4. O CV divide pelo módulo da média e aparece em fração, para o visor e a memória serem o mesmo número; a porcentagem fica nos passos.
+- Fase 4. Sem repetição, a moda é "não há". Com várias, o visor mostra até três, e nada vai para a memória.
+- Fase 4. Com dois pares, a reta, r, R² e ρ existem (r e ρ dão 1 ou −1); sₑ, t e o p-valor pedem três, porque dividem por n − 2.
+- Fase 4. Com y constante a reta existe, e r, R², ρ, t e o p-valor não. Com x constante só a covariância existe, e vale 0.
+- Fase 4. Em ajuste perfeito, sₑ é 0, e t e o p-valor dão mensagem, em vez de infinito e 0. Conta como perfeito também o que só foge da reta pelo arredondamento da entrada.
+- Fase 4. O histograma tem ⌈log₂ n⌉ + 1 classes (Sturges). Cada uma inclui o começo, e a última também o fim. Valores todos iguais dão uma classe só.
+- Fase 4. Lista colada entra inteira ou não entra, e a mensagem diz a linha a corrigir. Um número só vai inteiro para o campo, sem o limite da digitação, que cortaria o fim.
+- Fase 4. A tabela vai até 1000 linhas em Dados e Regressão. `Prever` tem um terceiro campo, que não é da tabela (`Modo::colunas`).
+- Fase 4. A escala vertical da dispersão inclui as pontas da reta, para ela nunca ser cortada. Diferença de y que é só arredondamento conta como zero, e a reta que não cabe em `f64` não é desenhada.
+- Fase 4. No terminal a dispersão é em braille, e as colunas do histograma se encostam: um vão de um caractere pareceria uma classe vazia.
+- Fase 4. A janela só desenha as linhas da tabela à vista, mais 8 em volta delas e da que tem o foco.
+- Fase 4. Número que não cabe na célula da tabela perde algarismos, nunca o expoente. Sem lugar nem para um, aparece `…`.
 - Fase 3. Modo com tabela: os campos são a linha nova, `=` vira `Incluir` e não guarda no histórico, `Tirar` toma o lugar de MR, e a aba Valores o do Histórico, como no protótipo. No terminal, F7 continua sendo MR e F9 tira a última linha.
 - Fase 3. Enter com P(x) ainda vazio leva a P(x) em vez de reclamar: x, Enter, P(x), Enter inclui uma linha. Apertar uma linha da tabela a tira e a devolve aos campos, para corrigir. Se já havia uma linha nos campos, ela entra antes na tabela; se não puder entrar, a troca é recusada, para nada sumir sem aviso.
 - Fase 3. O modo abre com uma tabela de exemplo, para abrir com um resultado, e a primeira linha incluída toma o lugar dela, como o primeiro dígito num campo.

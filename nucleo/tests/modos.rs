@@ -276,7 +276,8 @@ fn bordas_em_toda_tecla() {
                         if modo.exemplo().is_some() {
                             match modo.inclui(&entrada) {
                                 Ok(lista) => {
-                                    assert_eq!(lista.split(' ').count(), campos, "{contexto}");
+                                    let colunas = modo.colunas(tecla.id, "");
+                                    assert_eq!(lista.split(' ').count(), colunas, "{contexto}");
                                     let nova = Entrada { lista, ..entrada };
                                     conferir(modo.calcular(&nova), &contexto);
                                 }
@@ -399,7 +400,14 @@ fn campo_faltando_repetido_ou_desconhecido() {
     for modo in modos() {
         for tecla in contas(&*modo) {
             let campos = modo.campos(tecla.id, "");
-            for falta in 0..campos.len() {
+            // Com tabela, só a linha nova passa pela inclusão.
+            let com_tabela = modo.exemplo().is_some();
+            let lidos = if com_tabela {
+                modo.colunas(tecla.id, "")
+            } else {
+                campos.len()
+            };
+            for falta in 0..lidos {
                 let mut e = Entrada {
                     tecla: tecla.id.to_owned(),
                     campos: campos
@@ -408,8 +416,6 @@ fn campo_faltando_repetido_ou_desconhecido() {
                         .collect(),
                     ..Entrada::default()
                 };
-                // Com tabela, quem lê os campos é a inclusão.
-                let com_tabela = modo.exemplo().is_some();
                 if com_tabela {
                     e.campos.iter_mut().for_each(|c| "1".clone_into(&mut c.1));
                     assert!(modo.inclui(&e).is_ok());
@@ -491,7 +497,8 @@ fn descricao_dos_modos_e_das_teclas() {
             for (i, campo) in campos.iter().enumerate() {
                 assert!(!campo.rotulo.is_empty());
                 // A linha nova de uma tabela começa em branco.
-                assert_eq!(campo.padrao.is_empty(), modo.exemplo().is_some());
+                let linha_nova = modo.exemplo().is_some() && i < modo.colunas(tecla.id, "");
+                assert_eq!(campo.padrao.is_empty(), linha_nova);
                 assert!(campos[..i].iter().all(|c| c.id != campo.id), "id repetido");
                 if campo.tipo == TipoCampo::Numero && !campo.padrao.is_empty() {
                     assert!(nucleo::formato::ler_numero("x", &campo.padrao).is_ok());

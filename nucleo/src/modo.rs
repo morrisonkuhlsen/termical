@@ -222,6 +222,8 @@ pub fn modos() -> Vec<Box<dyn Modo>> {
         Box::new(crate::modos::variavel::Variavel),
         Box::new(crate::modos::contagem::Contagem),
         Box::new(crate::modos::expressao::Expressao),
+        Box::new(crate::modos::dados::Dados),
+        Box::new(crate::modos::regressao::Regressao),
     ]
 }
 
@@ -242,7 +244,9 @@ mod testes {
                 "Eventos",
                 "Variável aleatória",
                 "Contagem",
-                "Expressão"
+                "Expressão",
+                "Dados",
+                "Regressão"
             ]
         );
         assert_eq!(

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Gera os valores de referência em referencia/*.tsv.
 
-Distribuições: mpmath com 60 dígitos. Dados, inferência e matrizes: SciPy/NumPy.
+Distribuições: mpmath com 60 dígitos. Assimetria: mpmath também.
+O resto de dados, inferência e matrizes: SciPy/NumPy.
 Dependências: pip install mpmath scipy numpy
 Só rode de propósito: mudar a referência muda o que o projeto considera certo.
 """
@@ -119,9 +120,17 @@ for f, v in (("va.E", mu), ("va.E2", e2), ("va.V", e2 - mu ** 2), ("va.DP", math
 
 # ---------- fase 4 ----------
 A4 = "f4_numerico.tsv"
+def assimetria(x):
+    """g1 = m3 / m2^(3/2), momentos populacionais (Joanes e Gill, 1998), com 60 dígitos
+    e os decimais escritos na referência. O scipy.stats.skew dá 3,12e-9 para 1000000.1,
+    ..., 1000000.4, que é simétrica: a média em float64 sai 1 ulp abaixo de 1000000.25."""
+    x = [mp.mpf(str(a)) for a in x]; media = mp.fsum(x) / len(x)
+    # A média só arredonda na 60ª casa: abaixo disso o terceiro momento é zero.
+    m2, m3 = (mp.fsum((a - media) ** k for a in x) / len(x) for k in (2, 3))
+    return mp.chop(m3 / m2 ** mp.mpf(1.5), tol=mp.mpf(10) ** -40)
 for x in ([12, 15, 11, 18, 15, 14, 21, 13, 15, 17, 12, 16], [1000000.1, 1000000.2, 1000000.3, 1000000.4], [0.5, 2.25, 9]):
     v = np.array(x, float); sd = v.std(ddof=1); q1, q2, q3 = np.quantile(v, [.25, .5, .75])
-    for f, r in (("m", v.mean()), ("med", q2), ("s", sd), ("s2", v.var(ddof=1)), ("q1", q1), ("q3", q3), ("iq", q3 - q1), ("cv", sd / v.mean()), ("ep", sd / math.sqrt(len(v))), ("sp", v.std()), ("mg", st.gmean(v)), ("mh", st.hmean(v)), ("as", st.skew(v)), ("cu", st.kurtosis(v))):
+    for f, r in (("m", v.mean()), ("med", q2), ("s", sd), ("s2", v.var(ddof=1)), ("q1", q1), ("q3", q3), ("iq", q3 - q1), ("cv", sd / v.mean()), ("ep", sd / math.sqrt(len(v))), ("sp", v.std()), ("mg", st.gmean(v)), ("mh", st.hmean(v)), ("as", assimetria(x)), ("cu", st.kurtosis(v))):
         num(A4, "dad." + f, x, r, "1e-7" if x[0] > 1e5 else "1e-10")
 num(A4, "dad.mo", [1, 2, 2, 3, 3], [2, 3], "0")
 for x, y in (([1, 2, 3, 4, 5], [2.1, 3.9, 6.2, 7.8, 10.1]), ([3, 1, 4, 1, 5, 9, 2, 6], [2, 7, 1, 8, 2, 8, 1, 8])):

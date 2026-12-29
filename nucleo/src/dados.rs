@@ -2,11 +2,13 @@
 //!
 //! As contas são em inteiros: os valores vão ao mesmo denominador, e cada desvio
 //! da média, multiplicado por n, é exato. Assim 1000000,1 e 1000000,2 não perdem
-//! nada, e só a raiz, o logaritmo e a exponencial arredondam.
+//! nada, e só a raiz, a média geométrica e a harmônica arredondam.
+//!
+//! Cada valor vale pelo decimal que está na tabela, tenha 3 ou 17 algarismos:
+//! 0,3 e 0,30000000000000004 são valores diferentes.
 
-use crate::distribuicoes::casas;
 use crate::expressao::racional::Racional;
-use crate::formato::{Decimal, algarismos_certos, ler_numero, numero, numero_com_erro};
+use crate::formato::{Decimal, numero};
 use crate::idioma::frase;
 use crate::inteiro::Inteiro;
 use crate::modo::Erro;
@@ -17,75 +19,58 @@ const MENOR_EXATO: f64 = 1e-307;
 /// Algarismos guardados de um valor exato: os do passo a passo mais os que uma
 /// subtração pode comer.
 const GUARDADOS: usize = 52;
-/// Uma planilha guarda 15 algarismos. Um valor com tantos e mais de 12 casas, ou
-/// com 17, veio de uma conta, e o 15º já pode estar arredondado.
-const DE_CONTA: usize = 15;
-const DE_CONTA_CERTO: usize = 17;
-const CASAS_DE_CONTA: i32 = 12;
-/// Com o arredondamento da entrada acima desta fração do desvio padrão, não se
-/// sabe se os valores variam.
-const SO_RUIDO: f64 = 0.5;
-
 pub(crate) fn recusa<T>(portugues: &str, ingles: &str) -> Result<T, Erro> {
     Err(Erro(frase(portugues, ingles).to_owned()))
 }
 
-// ------------------------------------------------------------------ leitura
-
-/// Erro que o valor já trazia. Zero no que foi digitado; meia unidade do 15º
-/// algarismo no que veio de outra conta, como 0,30000000000000004.
-pub(crate) fn erro_de_entrada(valor: f64) -> f64 {
-    if valor.fract() == 0.0 && valor.abs() < 9_007_199_254_740_992.0 {
-        return 0.0;
-    }
-    let texto = format!("{:e}", valor.abs());
-    let (mantissa, expoente) = texto.split_once('e').unwrap_or((&texto, "0"));
-    let algarismos = mantissa.bytes().filter(u8::is_ascii_digit).count();
-    let longo = algarismos >= DE_CONTA && casas(valor) > CASAS_DE_CONTA;
-    if !longo && algarismos < DE_CONTA_CERTO {
-        return 0.0;
-    }
-    let expoente: i32 = expoente.parse().unwrap_or(0);
-    format!("5e{}", expoente - DE_CONTA as i32)
-        .parse()
-        .unwrap_or(0.0)
-}
-
 // ---------------------------------------------------------------- resultado
 
-/// Resultado com o erro absoluto que herdou da entrada.
+/// Resultado de uma conta, sem o limite de tamanho de um `f64`.
 #[derive(Debug, Clone)]
 pub(crate) struct Medida {
     decimal: Decimal,
     aproximado: f64,
-    erro: f64,
 }
 
 impl Medida {
-    pub fn exata(valor: &Racional, erro: f64) -> Self {
+    pub fn exata(valor: &Racional) -> Self {
         Self {
             decimal: valor.decimal(GUARDADOS).0,
             aproximado: valor.para_f64().0,
-            erro,
         }
     }
 
+    /// Um valor da lista, com os algarismos que a tabela mostra.
+    pub fn dado(valor: f64) -> Self {
+        Self::exata(&Racional::do_digitado(valor))
+    }
+
     /// √`quadrado`, com o sinal pedido.
-    pub fn raiz(quadrado: &Racional, negativa: bool, erro: f64) -> Self {
+    pub fn raiz(quadrado: &Racional, negativa: bool) -> Self {
         let mut decimal = raiz_decimal(quadrado);
         decimal.negativo = negativa && !decimal.digitos.is_empty();
         Self {
             aproximado: decimal.valor(),
             decimal,
-            erro,
         }
     }
 
-    pub fn de_f64(valor: f64, erro: f64) -> Self {
+    pub fn de_f64(valor: f64) -> Self {
         Self {
             decimal: Decimal::de_f64(valor, 17),
             aproximado: valor,
-            erro,
+        }
+    }
+
+    /// O mesmo valor em porcentagem.
+    pub fn em_porcentagem(&self) -> Self {
+        let mut decimal = self.decimal.clone();
+        if !decimal.digitos.is_empty() {
+            decimal.expoente += 2;
+        }
+        Self {
+            aproximado: decimal.valor(),
+            decimal,
         }
     }
 
@@ -94,41 +79,36 @@ impl Medida {
         self.aproximado
     }
 
-    pub fn erro(&self) -> f64 {
-        self.erro
+    /// ln do valor, que é positivo e pode ser menor que o menor `f64`.
+    pub fn logaritmo(&self) -> f64 {
+        let mut mantissa = self.decimal.clone();
+        if self.aproximado >= MENOR_EXATO {
+            return self.aproximado.ln();
+        }
+        mantissa.expoente = 0;
+        mantissa.valor().ln() + f64::from(self.decimal.expoente) * std::f64::consts::LN_10
+    }
+
+    pub fn racional(&self) -> Racional {
+        Racional::de_decimal(&self.decimal)
     }
 
     pub fn negativa(&self) -> bool {
         self.decimal.negativo
     }
 
-    fn cabe(&self) -> bool {
-        (MENOR_EXATO..=f64::MAX).contains(&self.aproximado.abs())
-    }
-
-    fn tem_erro(&self) -> bool {
-        self.erro > 0.0 && self.erro.is_finite() && self.cabe()
-    }
-
-    /// Só os algarismos que o erro garante.
     pub fn texto(&self, algarismos: usize) -> String {
-        if self.tem_erro() {
-            numero_com_erro(self.aproximado, self.erro, algarismos.min(17))
-        } else {
-            self.decimal.arredondado(algarismos).escrever(algarismos)
-        }
+        self.decimal.arredondado(algarismos).escrever(algarismos)
     }
 
-    /// O que vai para a memória: com erro, o que o visor garante. `None` quando
-    /// não cabe em `f64` com todos os algarismos.
+    /// O que vai para a memória. `None` quando não cabe em `f64` com todos os
+    /// algarismos.
     pub fn valor(&self) -> Option<f64> {
         if self.decimal.digitos.is_empty() {
             return Some(0.0);
         }
-        if self.tem_erro() && algarismos_certos(self.aproximado, self.erro).is_none_or(|c| c < 15) {
-            return ler_numero("", &self.texto(15)).ok();
-        }
-        self.cabe().then_some(self.aproximado)
+        let cabe = (MENOR_EXATO..=f64::MAX).contains(&self.aproximado.abs());
+        cabe.then_some(self.aproximado)
     }
 
     /// Algarismos a escrever nesta parcela para a subtração mostrada chegar em
@@ -140,6 +120,91 @@ impl Medida {
         let comidos = self.decimal.expoente - resultado.decimal.expoente;
         algarismos + comidos.clamp(0, 40) as usize
     }
+}
+
+// ------------------------------------------------------------ dois `f64`
+
+/// a + b e o que o arredondamento da soma perdeu: Knuth, *The Art of Computer
+/// Programming*, vol. 2, seção 4.2.2, teorema B.
+fn soma_exata(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let da_b = s - a;
+    (s, (a - (s - da_b)) + (b - da_b))
+}
+
+/// `alto` + `baixo`, com cerca de 32 algarismos: T. Dekker, "A floating-point
+/// technique for extending the available precision", Numer. Math. 18 (1971).
+#[derive(Clone, Copy)]
+struct Duplo {
+    alto: f64,
+    baixo: f64,
+}
+
+impl Duplo {
+    fn de(alto: f64) -> Self {
+        Self { alto, baixo: 0.0 }
+    }
+
+    fn um() -> Self {
+        Self::de(1.0)
+    }
+
+    /// 1/x.
+    fn inverso(x: f64) -> Self {
+        let alto = x.recip();
+        Self {
+            alto,
+            baixo: -alto.mul_add(x, -1.0) / x,
+        }
+    }
+
+    fn vezes(self, outro: Self) -> Self {
+        let p = self.alto * outro.alto;
+        let e =
+            self.alto.mul_add(outro.alto, -p) + (self.alto * outro.baixo + self.baixo * outro.alto);
+        let (alto, baixo) = soma_exata(p, e);
+        Self { alto, baixo }
+    }
+
+    fn elevado_a(self, n: u32) -> Self {
+        let mut resultado = Self::um();
+        for i in (0..u32::BITS - n.leading_zeros()).rev() {
+            resultado = resultado.vezes(resultado);
+            if n >> i & 1 == 1 {
+                resultado = resultado.vezes(self);
+            }
+        }
+        resultado
+    }
+
+    /// O mesmo valor como m·2ᵉ, com m de 1 a 2. `alto` é positivo e normal.
+    fn normal(self) -> (Self, i64) {
+        let e = (self.alto.to_bits() >> 52) as i32 - 1023;
+        // Em duas vezes, porque 2^−1023 já não é normal.
+        let (a, b) = (2_f64.powi(-(e / 2)), 2_f64.powi(-(e - e / 2)));
+        let mantissa = Self {
+            alto: self.alto * a * b,
+            baixo: self.baixo * a * b,
+        };
+        (mantissa, i64::from(e))
+    }
+}
+
+/// Expoente do primeiro algarismo.
+fn expoente_decimal(valor: f64) -> i32 {
+    let texto = format!("{valor:e}");
+    texto
+        .split_once('e')
+        .and_then(|(_, e)| e.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `valor`·10^`mais`, a partir do decimal digitado e com um arredondamento só.
+fn com_expoente(valor: f64, mais: i32) -> f64 {
+    let texto = format!("{valor:e}");
+    let (mantissa, _) = texto.split_once('e').unwrap_or((&texto, "0"));
+    let expoente = expoente_decimal(valor) + mais;
+    format!("{mantissa}e{expoente}").parse().unwrap_or(valor)
 }
 
 // -------------------------------------------------------------------- lista
@@ -235,8 +300,6 @@ pub(crate) struct Amostra {
     pub media: Racional,
     /// Σ(xᵢ − x̄)².
     pub quadrados: Racional,
-    /// Maior erro que um dos valores já trazia.
-    pub erro: f64,
 }
 
 impl Amostra {
@@ -301,9 +364,6 @@ impl Amostra {
             soma: soma_exata,
             quadrados: quadrados.vezes(&unidade).vezes(&unidade),
             unidade,
-            erro: valores
-                .iter()
-                .fold(0.0, |maior, v| erro_de_entrada(*v).max(maior)),
         })
     }
 
@@ -315,17 +375,8 @@ impl Amostra {
         (self.ordenados[0], self.ordenados[self.ordenados.len() - 1])
     }
 
-    /// Erro da entrada em unidades do desvio padrão populacional.
-    pub fn ruido(&self) -> f64 {
-        if self.erro == 0.0 {
-            return 0.0;
-        }
-        self.erro / raiz_decimal(&self.variancia_populacional()).valor()
-    }
-
-    /// Os valores são diferentes, e não só pelo arredondamento.
     pub fn varia(&self) -> bool {
-        !self.quadrados.e_zero() && self.ruido() < SO_RUIDO
+        !self.quadrados.e_zero()
     }
 
     fn variancia_populacional(&self) -> Racional {
@@ -354,11 +405,11 @@ impl Amostra {
     }
 
     pub fn total(&self) -> Medida {
-        Medida::exata(&self.soma, self.erro * self.n() as f64)
+        Medida::exata(&self.soma)
     }
 
     pub fn media(&self) -> Medida {
-        Medida::exata(&self.media, self.erro)
+        Medida::exata(&self.media)
     }
 
     /// Posição (n − 1)·p, contada de 0, em quartos.
@@ -383,7 +434,7 @@ impl Amostra {
     }
 
     pub fn quartil(&self, quartil: Quartil) -> Medida {
-        Medida::exata(&self.quartil_exato(quartil), self.erro)
+        Medida::exata(&self.quartil_exato(quartil))
     }
 
     fn amplitude_exata(&self) -> Racional {
@@ -392,7 +443,7 @@ impl Amostra {
     }
 
     fn amplitude(&self) -> Medida {
-        Medida::exata(&self.amplitude_exata(), 2.0 * self.erro)
+        Medida::exata(&self.amplitude_exata())
     }
 
     /// Valores a mais de 1,5·AIQ dos quartis, em ordem crescente: J. Tukey,
@@ -433,49 +484,35 @@ impl Amostra {
         Ok(dividido(&self.quadrados, &self.graus()?))
     }
 
-    /// Mudar cada valor em até `erro` muda ‖x − x̄‖ em até √n·`erro`: tirar a
-    /// média é uma projeção, que não aumenta distâncias.
-    fn erro_do_desvio(&self) -> f64 {
-        let n = self.n() as f64;
-        self.erro * (n / (n - 1.0)).sqrt()
-    }
-
     pub fn variancia(&self) -> Result<Medida, Erro> {
-        let valor = self.variancia_exata()?;
-        let (s, erro) = (raiz_decimal(&valor).valor(), self.erro_do_desvio());
-        Ok(Medida::exata(&valor, erro * (2.0 * s + erro)))
+        Ok(Medida::exata(&self.variancia_exata()?))
     }
 
     pub fn desvio(&self) -> Result<Medida, Erro> {
-        let variancia = self.variancia_exata()?;
-        Ok(Medida::raiz(&variancia, false, self.erro_do_desvio()))
+        Ok(Medida::raiz(&self.variancia_exata()?, false))
     }
 
     pub fn desvio_populacional(&self) -> Medida {
-        Medida::raiz(&self.variancia_populacional(), false, self.erro)
+        Medida::raiz(&self.variancia_populacional(), false)
     }
 
     fn erro_padrao(&self) -> Result<Medida, Erro> {
         let n = Racional::natural(self.n());
         let quadrado = dividido(&self.variancia_exata()?, &n);
-        let erro = self.erro_do_desvio() / (self.n() as f64).sqrt();
-        Ok(Medida::raiz(&quadrado, false, erro))
+        Ok(Medida::raiz(&quadrado, false))
     }
 
     /// s/|x̄|, em fração.
     fn variacao(&self) -> Result<Medida, Erro> {
         let variancia = self.variancia_exata()?;
-        let media = self.media.para_f64().0.abs();
-        if self.media.e_zero() || media <= self.erro {
+        if self.media.e_zero() {
             return recusa(
                 "O CV divide pela média, e a média é zero: use o desvio padrão",
                 "The CV divides by the mean, and the mean is zero: use the standard deviation",
             );
         }
         let quadrado = dividido(&variancia, &self.media.vezes(&self.media));
-        let cv = raiz_decimal(&quadrado).valor();
-        let erro = self.erro_do_desvio() / media + cv * self.erro / media;
-        Ok(Medida::raiz(&quadrado, false, erro))
+        Ok(Medida::raiz(&quadrado, false))
     }
 
     fn so_positivos(&self, portugues: &str, ingles: &str) -> Result<(), Erro> {
@@ -490,39 +527,70 @@ impl Amostra {
         )))
     }
 
-    /// Média dos logaritmos, para mostrar no passo a passo.
-    pub fn media_dos_logaritmos(&self) -> f64 {
-        self.ordenados.iter().map(|x| x.ln()).sum::<f64>() / self.n() as f64
-    }
-
-    /// x̄·exp(média de ln(xᵢ/x̄)). Tirar x̄ antes do logaritmo deixa `ln_1p`
-    /// cuidar dos valores próximos e evita estouro na exponencial.
+    /// (∏xᵢ)^(1/n). O produto é acumulado em dois `f64`, com o expoente de 2 à
+    /// parte: não estoura, e a raiz n-ésima não amplia o erro.
     fn geometrica(&self) -> Result<Medida, Erro> {
         self.so_positivos("média geométrica", "geometric mean")?;
-        let media = self.media.para_f64().0;
-        let escala = dividido(&self.unidade, &self.media);
-        let soma: f64 = self
-            .desvios
-            .iter()
-            .zip(&self.valores)
-            .map(|(desvio, x)| {
-                let r = desvio.clone().racional().vezes(&escala).para_f64().0;
-                if r < -0.5 {
-                    x.ln() - media.ln()
-                } else {
-                    r.ln_1p()
-                }
-            })
-            .sum();
-        Ok(Medida::de_f64(media * (soma / self.n() as f64).exp(), 0.0))
+        let n = self.n() as i64;
+        let mut produto = Duplo::um();
+        let mut expoente = 0;
+        let menos_dez_a_20 = Duplo::inverso(1e20);
+        for x in &self.ordenados {
+            // Perto do menor `f64` faltam bits: o decimal entra vezes 10²⁰.
+            let (x, fator) = if *x < 1e-290 {
+                (com_expoente(*x, 20), Some(menos_dez_a_20))
+            } else {
+                (*x, None)
+            };
+            for fator in [Some(Duplo::de(x)), fator].into_iter().flatten() {
+                // O fator antes, para o produto não passar do maior `f64`.
+                let (fator, e) = fator.normal();
+                let (mantissa, mais) = produto.vezes(fator).normal();
+                produto = mantissa;
+                expoente += e + mais;
+            }
+        }
+        // ∏xᵢ = y·2^(n·q), com y de 1 a 2ⁿ: cabe até n = 1000.
+        let (q, r) = (expoente.div_euclid(n), expoente.rem_euclid(n));
+        let y = produto.vezes(Duplo::de(2_f64.powi(r as i32)));
+        let z = (y.alto.ln() / n as f64).exp();
+        // Um passo de Newton em zⁿ = y tira o erro do logaritmo e da exponencial.
+        let potencia = Duplo::de(z).elevado_a(n as u32);
+        let falta = (y.alto - potencia.alto) + (y.baixo - potencia.baixo);
+        let z = z + z * (falta / potencia.alto) / n as f64;
+        let dois = Racional::inteiro(Inteiro::novo(2).potencia(q.unsigned_abs() as u32));
+        let z = Racional::de_f64(z);
+        Ok(Medida::exata(&if q < 0 {
+            dividido(&z, &dois)
+        } else {
+            z.vezes(&dois)
+        }))
     }
 
     /// n/Σ(1/xᵢ), com tudo dividido pelo menor valor: nenhuma razão passa de 1.
+    /// A potência de dez dele fica de fora, porque o resultado pode não caber.
     fn harmonica(&self) -> Result<Medida, Erro> {
         self.so_positivos("média harmônica", "harmonic mean")?;
-        let menor = self.ordenados[0];
-        let soma: f64 = self.ordenados.iter().rev().map(|x| menor / x).sum();
-        Ok(Medida::de_f64(menor / (soma / self.n() as f64), 0.0))
+        let ordem = expoente_decimal(self.ordenados[0]);
+        let escalado = |x: f64| com_expoente(x, -ordem);
+        let menor = escalado(self.ordenados[0]);
+        // Do menor termo para o maior, com a parte que cada soma arredonda à parte:
+        // Knuth, vol. 2, seção 4.2.2, teorema B.
+        let (mut soma, mut resto) = (0.0, 0.0);
+        for x in self.ordenados.iter().rev() {
+            let (s, e) = soma_exata(soma, menor / escalado(*x));
+            soma = s;
+            resto += e;
+        }
+        let media = menor / ((soma + resto) / self.n() as f64);
+        let dez = Racional::de_digitos(false, "1", ordem);
+        Ok(Medida::exata(&Racional::do_digitado(media).vezes(&dez)))
+    }
+
+    /// Σ(1/xᵢ), tirado da média harmônica, para mostrar no passo a passo.
+    pub fn soma_dos_inversos(&self, harmonica: &Medida) -> Medida {
+        let n = Racional::natural(self.n());
+        Medida::exata(&dividido(&n, &harmonica.racional()))
     }
 
     fn precisa_variar(&self) -> Result<(), Erro> {
@@ -554,9 +622,9 @@ impl Amostra {
     pub fn potencia_do_desvio(&self, quarta: bool) -> Medida {
         let variancia = self.variancia_populacional();
         if quarta {
-            Medida::exata(&variancia.potencia(2), 0.0)
+            Medida::exata(&variancia.potencia(2))
         } else {
-            Medida::raiz(&variancia.potencia(3), false, 0.0)
+            Medida::raiz(&variancia.potencia(3), false)
         }
     }
 
@@ -570,14 +638,10 @@ impl Amostra {
             &terceiro.vezes(&terceiro),
             &self.variancia_populacional().potencia(3),
         );
-        let g1 = quadrado.para_f64().0;
-        let k = self.curtose_bruta().para_f64().0;
-        // ∂g₁/∂xᵢ = 3(z² − 1 − g₁z)/(nσ); a norma do parêntese é √(n(K − 1 − g₁²)).
-        let ruido = self.ruido();
-        let erro = 3.0 * ruido * ((k - 1.0 - g1).max(0.0).sqrt() + ruido);
-        Ok(Medida::raiz(&quadrado, terceiro.negativo(), erro))
+        Ok(Medida::raiz(&quadrado, terceiro.negativo()))
     }
 
+    /// m₄/m₂², que é 3 na normal.
     fn curtose_bruta(&self) -> Racional {
         dividido(
             &self.momento(true),
@@ -585,14 +649,16 @@ impl Amostra {
         )
     }
 
+    /// A curtose antes de tirar 3, para o passo a passo.
+    pub fn curtose_com_3(&self) -> Medida {
+        Medida::exata(&self.curtose_bruta())
+    }
+
     /// g₂ = m₄/m₂² − 3, na mesma fonte de g₁.
     fn curtose(&self) -> Result<Medida, Erro> {
         self.precisa_variar()?;
-        let bruta = self.curtose_bruta();
-        let k = bruta.para_f64().0;
-        // ∂g₂/∂xᵢ = 4(z³ − g₁ − Kz)/(nσ), com |g₁| e a média de |z|³ até √K.
-        let erro = 4.0 * self.ruido() * (k + 2.0 * k.sqrt());
-        Ok(Medida::exata(&bruta.menos(&Racional::natural(3)), erro))
+        let excesso = self.curtose_bruta().menos(&Racional::natural(3));
+        Ok(Medida::exata(&excesso))
     }
 
     /// Classes de mesma largura, em número dado por Sturges, ⌈log₂ n⌉ + 1: H.

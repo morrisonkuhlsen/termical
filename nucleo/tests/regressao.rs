@@ -182,26 +182,218 @@ fn pares_conferidos_em_r_e_julia() {
     }
 }
 
-/// y = 3x − 1 exato: sem o cuidado, a soma dos resíduos sairia ruído ou negativa.
+/// Entradas de 15 a 17 algarismos, com os esperados em `Fraction` e `Decimal` de
+/// 80 algarismos do Python, e a cauda da t por `pt`, do R. Mesma ordem de [`PARES`].
+/// O primeiro é o ajuste quase perfeito do defeito 3 do parecer da fase 4.
+const PARES_LONGOS: [(&[f64], f64, [f64; 10]); 4] = [
+    (
+        &[
+            1.0,
+            1.00000000000001,
+            2.0,
+            2.00000000000002,
+            3.0,
+            3.00000000000001,
+            4.0,
+            4.00000000000005,
+        ],
+        6.0,
+        [
+            1.0,
+            1.000000000000011,
+            -5e-15,
+            1.0,
+            1.666666666666685,
+            1.0,
+            1.5329709716755893e-14,
+            145864991497896.16,
+            4.699999999999897e-29,
+            6.000000000000061,
+        ],
+    ),
+    (
+        &[
+            -0.9791968263869046,
+            4.982172497185116,
+            0.48148533700421403,
+            1.468630321465403,
+            1.9832355885872914,
+            3.04894304904715,
+            -0.9805195455948388,
+            -2.974686600687046,
+            3.3184199980673146,
+            -4.907231104887332,
+            -3.5015625018147603,
+            3.820416897332162,
+            4.6067121221294585,
+            3.035469392157257,
+            4.269577077740246,
+            -1.40064135778623,
+            -3.001624326399676,
+            1.926479301271523,
+        ],
+        0.12345678901234567,
+        [
+            -0.3551428060873982,
+            -0.39216767966912736,
+            1.2699588867365028,
+            0.1261264127156313,
+            -3.605621708725134,
+            -0.3,
+            3.34613329559236,
+            -1.0051427288479216,
+            0.34830145896576037,
+            1.2215431242501302,
+        ],
+    ),
+    (
+        &[
+            1000000.4666561076,
+            1.3999683756926,
+            1000000.7667033436,
+            2.3001089636712,
+            1000000.6638975434,
+            1.99169264940469,
+            1000000.0336199539,
+            0.100859586134885,
+            1000000.8119012944,
+            2.4357049545204,
+            1000000.4384510419,
+            1.31535259128196,
+            1000000.2588311542,
+            0.776490959375471,
+            1000000.9219705907,
+            2.76591220229003,
+            1000000.7279743737,
+            2.18392408267662,
+            1000000.9401377817,
+            2.82041205868527,
+            1000000.3701287739,
+            1.11038458462753,
+            1000000.1945866104,
+            0.583760180624133,
+        ],
+        1000000.3333333334,
+        [
+            0.9999999999993135,
+            3.0000010134874935,
+            -3000001.013488427,
+            0.9999999999986271,
+            0.2673428867160288,
+            1.0,
+            1.100571833635104e-06,
+            2698814.071847964,
+            1.2005242161204803e-60,
+            0.9999994044440069,
+        ],
+    ),
+    (
+        &[
+            0.9164806977959912,
+            0.3890128681360059,
+            0.09216862917105828,
+            0.9385542472192945,
+            0.4512303216803073,
+            0.6991797855464619,
+            0.5465905363274987,
+            0.6356063091150008,
+            0.836355090760183,
+            0.4424299394932113,
+            0.6101337208879783,
+            0.5932441860746811,
+            0.1987916994678796,
+            0.8674722003547469,
+            0.1208189101597269,
+            0.9194540598935154,
+            0.04465907627236099,
+            0.9702272824850927,
+            0.5464486178485072,
+            0.6357009214343285,
+        ],
+        0.30000000000000004,
+        [
+            -1.0,
+            -0.6666666666666667,
+            1.0,
+            1.0,
+            -0.06467428549194758,
+            -1.0,
+            5.063791541239447e-17,
+            -1.230171399834613e+16,
+            2.135467741211247e-126,
+            0.7999999999999999,
+        ],
+    ),
+];
+
+#[test]
+fn pares_longos_conferidos_em_python() {
+    let ids = ["r", "b1", "b0", "r2", "cov", "rs", "se", "tb", "pb"];
+    for (pares, novo, esperados) in PARES_LONGOS {
+        for (id, esperado) in ids.iter().zip(esperados) {
+            let folga = if *id == "pb" { 1e-12 } else { 1e-15 };
+            perto(valor(&format!("reg.{id}"), pares), esperado, folga, id);
+        }
+        let mut args = vec![novo];
+        args.extend(pares);
+        perto(valor("reg.prever", &args), esperados[9], 1e-15, "prever");
+    }
+}
+
+fn avisa(lista: &str) -> bool {
+    let fatos = calcula("b1", lista).unwrap().fatos;
+    fatos.iter().any(|f| f.1.contains("quase perfeito"))
+}
+
+/// Só SQE = 0 é ajuste perfeito.
 #[test]
 fn ajuste_perfeito() {
-    let retas = [
-        "0,1 −0,7; 0,2 −0,4; 0,3 −0,1; 0,7 1,1",
-        // y com a sobra de uma conta em `f64`.
-        "0,1 0,30000000000000004; 0,2 0,6000000000000001; 0,3 0,8999999999999999; 0,7 2,0999999999999996",
-    ];
-    for lista in retas {
-        assert_eq!(visor("se", lista), ("0".to_owned(), Some(0.0)), "{lista}");
-        assert_eq!(visor("r", lista), ("1".to_owned(), Some(1.0)));
-        assert_eq!(texto("r2", lista), "1");
-        assert_eq!(texto("b1", lista), "3");
-        for tecla in ["tb", "pb"] {
-            assert!(erro(tecla, lista).contains("na reta"), "{tecla}");
-        }
-        let fatos = calcula("r", lista).unwrap().fatos;
-        assert_eq!(fatos[3].1, "não existe");
+    let lista = "0,1 −0,7; 0,2 −0,4; 0,3 −0,1; 0,7 1,1";
+    assert_eq!(visor("se", lista), ("0".to_owned(), Some(0.0)));
+    assert_eq!(visor("r", lista), ("1".to_owned(), Some(1.0)));
+    assert_eq!(texto("r2", lista), "1");
+    assert_eq!(texto("b1", lista), "3");
+    for tecla in ["tb", "pb"] {
+        assert!(erro(tecla, lista).contains("na reta"), "{tecla}");
     }
+    assert_eq!(calcula("r", lista).unwrap().fatos[3].1, "não existe");
+    assert!(!avisa(lista));
     assert_eq!(texto("r", "1 3; 2 2; 3 1"), "−1");
+}
+
+/// Perto da reta, t é o dos decimais dados, com um aviso, e nunca 0. Esperados
+/// em `Fraction` do Python.
+#[test]
+fn ajuste_quase_perfeito() {
+    let mut soma = 0.0;
+    let acumulada: Vec<String> = (1..=1000)
+        .map(|k| {
+            soma += 0.7;
+            format!("{k} {soma}").replace('.', ",")
+        })
+        .collect();
+    let acumulada = acumulada.join("; ");
+    assert_eq!(texto("tb", &acumulada), "2,360238729e15");
+    assert_eq!(texto("se", &acumulada), "2,707392786e−12");
+    assert_eq!(visor("pb", &acumulada), ("< 1e−307".to_owned(), None));
+    assert!(avisa(&acumulada));
+
+    let quinze = "1 1,00000000000001; 2 2,00000000000002; 3 3,00000000000001; 4 4,00000000000005";
+    assert_eq!(texto("tb", quinze), "1,458649915e14");
+    assert_eq!(texto("pb", quinze), "4,7e−29");
+    assert!(avisa(quinze));
+
+    // Resíduos bem maiores que o arredondamento não têm aviso.
+    assert!(!avisa("1 1,00000001; 2 2; 3 3,00000001; 4 4"));
+    assert!(!avisa("1 2,1; 2 3,9; 3 6,2; 4 7,8; 5 10,1"));
+    assert!(!avisa("1 5; 2 5; 3 5"));
+}
+
+/// Não há empate entre 0,3 e 0,30000000000000004. Postos à mão: 1, 2, 3 e 2, 1, 3.
+#[test]
+fn quase_iguais_nao_empatam() {
+    let lista = "0,3 2; 0,30000000000000004 1; 1 3";
+    assert_eq!(texto("rs", lista), "0,5");
 }
 
 /// Resíduos 1, −2 e 1 (vezes 1e−9) ao lado de y perto de 1e6: a conta em `f64`

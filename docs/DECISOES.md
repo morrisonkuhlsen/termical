@@ -35,14 +35,15 @@ Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova
 - Fase 1. Stirling vai até n = 200, como no ESPEC, e não até 1000, como diz o resumo do PLANO.
 - Fase 1. O histórico fica só em memória; salvar é da fase 7.
 - Fase 4. Dados e Regressão calculam em fração exata dos decimais digitados: 1000000,1 e 1000000,2 dão os mesmos algarismos que 0,1 e 0,2, e a soma dos resíduos nunca sai negativa.
-- Fase 4. Valor com 15 algarismos ou mais e mais de 12 casas, ou com 17 algarismos, veio de outra conta: vale com erro de meia unidade no 15º algarismo. O visor corta o que esse erro não garante, e a memória leva o mesmo número.
+- Fase 4. Cada valor da lista vale pelo decimal que está na tabela, tenha 3 ou 17 algarismos: 0,3 e 0,30000000000000004 são diferentes, também na moda e nos postos. Adivinhar pela quantidade de algarismos o que veio de outra conta foi tentado, e o fiscal reprovou: um valor comprido zerava a mediana dos outros. Um valor da lista ganha algarismos quando pareceria igual a outro.
 - Fase 4. O CV divide pelo módulo da média e aparece em fração, para o visor e a memória serem o mesmo número; a porcentagem fica nos passos.
 - Fase 4. Sem repetição, a moda é "não há". Com várias, o visor mostra até três, e nada vai para a memória.
 - Fase 4. Com dois pares, a reta, r, R² e ρ existem (r e ρ dão 1 ou −1); sₑ, t e o p-valor pedem três, porque dividem por n − 2.
 - Fase 4. Com y constante a reta existe, e r, R², ρ, t e o p-valor não. Com x constante só a covariância existe, e vale 0.
-- Fase 4. Em ajuste perfeito, sₑ é 0, e t e o p-valor dão mensagem, em vez de infinito e 0. Conta como perfeito também o que só foge da reta pelo arredondamento da entrada.
+- Fase 4. Só com a soma dos quadrados dos resíduos exatamente 0 o ajuste é perfeito: sₑ é 0, e t e o p-valor dão mensagem. Perto disso, t é o valor exato dos dados, e um fato avisa quando sₑ não passa do que arredondar x e y no 15º algarismo já causaria, como o "essentially perfect fit" do R.
+- Fase 4. A média geométrica é a raiz n-ésima do produto, acumulado em dois `f64` com o expoente à parte: pela média dos logaritmos, escalas muito diferentes perdiam dois algarismos.
 - Fase 4. O histograma tem ⌈log₂ n⌉ + 1 classes (Sturges). Cada uma inclui o começo, e a última também o fim. Valores todos iguais dão uma classe só.
-- Fase 4. Lista colada entra inteira ou não entra, e a mensagem diz a linha a corrigir. Um número só vai inteiro para o campo, sem o limite da digitação, que cortaria o fim.
+- Fase 4. Lista colada entra inteira ou não entra, e a mensagem diz a linha a corrigir. Um número só vai inteiro para o campo, sem o limite da digitação, que cortaria o fim. O que tem duas leituras é recusado: `1,200` em inglês é mil e duzentos ou dois valores.
 - Fase 4. A tabela vai até 1000 linhas em Dados e Regressão. `Prever` tem um terceiro campo, que não é da tabela (`Modo::colunas`).
 - Fase 4. A escala vertical da dispersão inclui as pontas da reta, para ela nunca ser cortada. Diferença de y que é só arredondamento conta como zero, e a reta que não cabe em `f64` não é desenhada.
 - Fase 4. No terminal a dispersão é em braille, e as colunas do histograma se encostam: um vão de um caractere pareceria uma classe vazia.

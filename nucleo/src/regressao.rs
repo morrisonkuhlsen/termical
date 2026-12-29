@@ -6,16 +6,16 @@
 //!
 //! Fórmulas: N. Draper e H. Smith, "Applied Regression Analysis", 3ª ed.,
 //! capítulo 1.
-//!
-//! O erro que a entrada já trazia entra como fração do desvio de x e de y (εx e
-//! εy, com ε = εx + εy). Os limites são de primeira ordem, com Cauchy-Schwarz nas
-//! derivadas, e q = √(1 − r²).
 
-use crate::dados::{Amostra, Medida, dividido, erro_de_entrada, recusa, soma};
+use crate::dados::{Amostra, Medida, dividido, recusa, soma};
 use crate::distribuicoes::Distribuicao;
 use crate::expressao::racional::Racional;
 use crate::modo::Erro;
 use crate::variavel::raiz_decimal;
+
+/// Meia unidade do 15º algarismo, em fração do valor: o que uma planilha, que
+/// guarda 15, pode ter arredondado.
+const ARREDONDAMENTO: f64 = 5e-15;
 
 pub(crate) struct Pares {
     pub x: Amostra,
@@ -127,7 +127,6 @@ impl Pares {
         Ok(Racional::natural(self.n() - 2))
     }
 
-    /// Os pontos fogem da reta, e não só pelo arredondamento da entrada.
     fn tem_residuo(&self) -> Result<(), Erro> {
         if !self.y.varia() {
             return recusa(
@@ -135,8 +134,7 @@ impl Pares {
                 "All y are equal: the line is horizontal with no residuals, and t would be 0/0",
             );
         }
-        let ruido = self.ruido();
-        if self.residuos().e_zero() || (ruido > 0.0 && self.q() <= 2.0 * ruido) {
+        if self.residuos().e_zero() {
             return recusa(
                 "Todos os pontos estão na reta: o erro padrão é zero, e t e o p-valor dividem por ele",
                 "Every point is on the line: the standard error is zero, and t and the p-value divide by it",
@@ -145,31 +143,36 @@ impl Pares {
         Ok(())
     }
 
-    // ------------------------------------------------------------- erros
-
-    fn ruido(&self) -> f64 {
-        self.x.ruido() + self.y.ruido()
+    /// Os resíduos existem, mas são do tamanho do que arredondar x e y no 15º
+    /// algarismo já faria: sₑ ≤ 5·10⁻¹⁵·(‖y‖ + |b₁|·‖x‖)/√n.
+    ///
+    /// É o aviso "essentially perfect fit" de `summary.lm`, do R, que compara a
+    /// variância dos resíduos com 10⁻³⁰·(média² + variância de ŷ). Lá o limite é o
+    /// erro da conta em `f64`; aqui a conta é exata, e o que resta é o dos dados.
+    pub fn quase_perfeito(&self) -> bool {
+        let Ok(residual) = self.erro_residual() else {
+            return false;
+        };
+        let n = Racional::natural(self.n());
+        // √(Σv²/n), com Σv² = Σ(v − v̄)² + n·v̄².
+        let tamanho = |a: &Amostra| {
+            let quadrado = dividido(&a.quadrados, &n).mais(&a.media.vezes(&a.media));
+            Racional::do_digitado(raiz(&quadrado))
+        };
+        let b1 = self.b1();
+        let b1 = if b1.negativo() { b1.oposto() } else { b1 };
+        let dos_dados = tamanho(&self.y).mais(&b1.vezes(&tamanho(&self.x)));
+        let limite = dos_dados.vezes(&Racional::do_digitado(ARREDONDAMENTO));
+        let residual = residual.racional();
+        !residual.e_zero() && !limite.menos(&residual).negativo()
     }
+
+    // ------------------------------------------------------------ contas
 
     fn r2_exato(&self) -> Racional {
         let produto = self.x.quadrados.vezes(&self.y.quadrados);
         dividido(&self.sxy.vezes(&self.sxy), &produto)
     }
-
-    /// √(1 − r²).
-    fn q(&self) -> f64 {
-        raiz(&dividido(&self.residuos(), &self.y.quadrados))
-    }
-
-    /// `ruido` na escala de y/x: o que b₁ pode mudar.
-    fn erro_da_inclinacao(&self) -> f64 {
-        let ruido = self.x.erro / raiz(&self.x.quadrados);
-        let de_x = ruido * raiz(&dividido(&self.y.quadrados, &self.x.quadrados));
-        let de_y = self.y.erro / raiz(&self.x.quadrados);
-        (de_x + de_y) * (self.n() as f64).sqrt()
-    }
-
-    // ------------------------------------------------------------ contas
 
     /// Σ(yᵢ − ŷᵢ)² = Syy − Sxy²/Sxx.
     pub fn residuos(&self) -> Racional {
@@ -183,23 +186,18 @@ impl Pares {
 
     pub fn correlacao(&self) -> Result<Medida, Erro> {
         self.os_dois_variam()?;
-        let ruido = self.ruido();
-        let erro = ruido * (self.q() + ruido);
         let negativa = self.sxy.negativo();
-        Ok(Medida::raiz(&self.r2_exato(), negativa, erro))
+        Ok(Medida::raiz(&self.r2_exato(), negativa))
     }
 
     pub fn determinacao(&self) -> Result<Medida, Erro> {
         self.os_dois_variam()?;
-        let r2 = self.r2_exato();
-        let ruido = self.ruido();
-        let erro = ruido * (2.0 * raiz(&r2) * self.q() + ruido);
-        Ok(Medida::exata(&r2, erro))
+        Ok(Medida::exata(&self.r2_exato()))
     }
 
     pub fn inclinacao(&self) -> Result<Medida, Erro> {
         self.x_varia()?;
-        Ok(Medida::exata(&self.b1(), self.erro_da_inclinacao()))
+        Ok(Medida::exata(&self.b1()))
     }
 
     pub fn intercepto(&self) -> Result<Medida, Erro> {
@@ -209,19 +207,9 @@ impl Pares {
     /// ŷ = ȳ + b₁(x − x̄).
     pub fn previsao(&self, x: f64) -> Result<Medida, Erro> {
         self.x_varia()?;
-        let b1 = self.b1();
         let distancia = Racional::do_digitado(x).menos(&self.x.media);
-        let valor = self.y.media.mais(&b1.vezes(&distancia));
-        let de_x = self.x.erro + erro_de_entrada(x);
-        let mut erro = self.y.erro;
-        // Sem erro em x e em y, um produto infinito · 0 não entra na conta.
-        if de_x > 0.0 {
-            erro += b1.para_f64().0.abs() * de_x;
-        }
-        if self.x.erro + self.y.erro > 0.0 {
-            erro += distancia.para_f64().0.abs() * self.erro_da_inclinacao();
-        }
-        Ok(Medida::exata(&valor, erro))
+        let valor = self.y.media.mais(&self.b1().vezes(&distancia));
+        Ok(Medida::exata(&valor))
     }
 
     pub fn covariancia(&self) -> Result<Medida, Erro> {
@@ -232,15 +220,7 @@ impl Pares {
             );
         }
         let graus = Racional::natural(self.n() - 1);
-        let desvio = |a: &Amostra| raiz(&dividido(&a.quadrados, &graus));
-        let folga = (self.n() as f64 / (self.n() - 1) as f64).sqrt();
-        let (ex, ey) = (self.x.erro * folga, self.y.erro * folga);
-        let erro = if ex + ey > 0.0 {
-            desvio(&self.x) * ey + desvio(&self.y) * ex + ex * ey
-        } else {
-            0.0
-        };
-        Ok(Medida::exata(&dividido(&self.sxy, &graus), erro))
+        Ok(Medida::exata(&dividido(&self.sxy, &graus)))
     }
 
     /// Correlação de Pearson dos postos, que vale também com empates: M. Kendall e
@@ -260,34 +240,21 @@ impl Pares {
             &natural(xy).potencia(2),
             &natural(soma(&a, &a)).vezes(&natural(soma(&b, &b))),
         );
-        Ok(Medida::raiz(&quadrado, xy < 0, 0.0))
+        Ok(Medida::raiz(&quadrado, xy < 0))
     }
 
     /// sₑ = √(SQE/(n − 2)).
     pub fn erro_residual(&self) -> Result<Medida, Erro> {
         let graus = self.graus()?;
         let quadrado = dividido(&self.residuos(), &graus);
-        // A projeção não aumenta distâncias: ‖e‖ muda em até √n(δy + |b₁|δx).
-        let mut erro = self.y.erro;
-        if self.x.erro > 0.0 {
-            erro += self.b1().para_f64().0.abs() * self.x.erro;
-        }
-        let n = self.n() as f64;
-        Ok(Medida::raiz(
-            &quadrado,
-            false,
-            erro * (n / (n - 2.0)).sqrt(),
-        ))
+        Ok(Medida::raiz(&quadrado, false))
     }
 
     /// Erro padrão de b₁, sₑ/√Sxx.
     pub fn erro_padrao_da_inclinacao(&self) -> Result<Medida, Erro> {
         let quadrado = dividido(&self.residuos(), &self.graus()?);
-        Ok(Medida::raiz(
-            &dividido(&quadrado, &self.x.quadrados),
-            false,
-            0.0,
-        ))
+        let quadrado = dividido(&quadrado, &self.x.quadrados);
+        Ok(Medida::raiz(&quadrado, false))
     }
 
     /// t = b₁/(sₑ/√Sxx), calculado por t² = (n − 2)·Sxy²/(Sxx·SQE).
@@ -298,15 +265,7 @@ impl Pares {
             &graus.vezes(&self.sxy).vezes(&self.sxy),
             &self.x.quadrados.vezes(&self.residuos()),
         );
-        // t = √(n − 2)·r/q, e dt/dr = √(n − 2)/q³, com r incerto em q·ε.
-        let ruido = self.ruido();
-        let erro = if ruido > 0.0 {
-            let q = self.q();
-            (self.n() as f64 - 2.0).sqrt() * ruido * (q + ruido) / q.powi(3)
-        } else {
-            0.0
-        };
-        Ok(Medida::raiz(&quadrado, self.sxy.negativo(), erro))
+        Ok(Medida::raiz(&quadrado, self.sxy.negativo()))
     }
 
     /// p bilateral de H₀: β₁ = 0, o dobro da cauda acima de |t|.
@@ -316,11 +275,6 @@ impl Pares {
         let lei = Distribuicao::nova("t", &[self.n() as f64 - 2.0])?;
         // Além do maior `f64` a cauda também some: o maior serve.
         let p = 2.0 * lei.caudas(modulo.min(f64::MAX))?.acima;
-        let erro = if t.erro() > 0.0 {
-            2.0 * lei.densidade(modulo.min(f64::MAX)) * t.erro()
-        } else {
-            0.0
-        };
-        Ok(Medida::de_f64(p.min(1.0), erro))
+        Ok(Medida::de_f64(p.min(1.0)))
     }
 }

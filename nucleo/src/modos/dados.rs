@@ -2,7 +2,7 @@
 
 use crate::dados::{Amostra, Medida, Quartil};
 use crate::expressao::racional::Racional;
-use crate::formato::{ALGARISMOS_VISOR, ler_numero, numero, para_campo};
+use crate::formato::{ALGARISMOS_VISOR, ler_numero, numero, numero_com_erro, para_campo};
 use crate::idioma::{frase, separador};
 use crate::modo::{
     Acao, Campo, Entrada, Erro, Grafico, Modo, Passo, Resultado, Saida, Tecla, TipoCampo,
@@ -11,6 +11,8 @@ use crate::modo::{
 pub(super) const MAIS_LINHAS: usize = 1000;
 /// Dois a mais que o visor, para a conta refeita à mão chegar no resultado.
 pub(super) const ALGARISMOS_PARCELA: usize = 12;
+/// O decimal mais curto que volta ao mesmo `f64` nunca passa disto.
+const ALGARISMOS_DADO: usize = 17;
 /// Modas no visor e valores atípicos no painel.
 const MAIS_MODAS: usize = 3;
 const MAIS_ATIPICOS: usize = 4;
@@ -126,7 +128,7 @@ impl Modo for Dados {
             Some(medida) => {
                 let medida = medida?;
                 let passos = passos(&amostra, &entrada.tecla, &medida)?;
-                (resultado(&medida), passos)
+                (resultado_de(&amostra, &entrada.tecla, &medida), passos)
             }
             None => moda(&amostra),
         };
@@ -251,7 +253,60 @@ pub(super) fn fato(medida: Result<Medida, Erro>) -> String {
 }
 
 fn exata(valor: &Racional) -> Medida {
-    Medida::exata(valor, 0.0)
+    Medida::exata(valor)
+}
+
+/// Um valor digitado, com todos os algarismos.
+pub(super) fn dado(valor: f64) -> String {
+    Medida::dado(valor).texto(ALGARISMOS_DADO)
+}
+
+/// Um valor da lista com os algarismos do visor, ou os que faltarem para não
+/// parecer igual a outro valor dela.
+fn da_lista(a: &Amostra, valor: f64) -> String {
+    let antes = a.ordenados.partition_point(|v| *v < valor);
+    let depois = a.ordenados.partition_point(|v| *v <= valor);
+    let vizinhos = [
+        antes.checked_sub(1).map(|i| a.ordenados[i]),
+        a.ordenados.get(depois).copied(),
+    ]
+    .map(|v| v.map(Medida::dado));
+    let medida = Medida::dado(valor);
+    let confunde = |algarismos: usize| {
+        let texto = medida.texto(algarismos);
+        vizinhos
+            .iter()
+            .flatten()
+            .any(|v| v.texto(algarismos) == texto)
+    };
+    let mut algarismos = ALGARISMOS_VISOR;
+    while algarismos < ALGARISMOS_DADO && confunde(algarismos) {
+        algarismos += 1;
+    }
+    medida.texto(algarismos)
+}
+
+/// Quando a posição é inteira, o quartil é um valor da lista.
+fn texto_do_quartil(a: &Amostra, quartil: Quartil, medida: &Medida) -> String {
+    let posicao = a.posicao(quartil);
+    if posicao.is_multiple_of(4) {
+        da_lista(a, a.ordenados[(posicao / 4) as usize])
+    } else {
+        medida.texto(ALGARISMOS_VISOR)
+    }
+}
+
+fn resultado_de(a: &Amostra, tecla: &str, medida: &Medida) -> Resultado {
+    let quartil = match tecla {
+        "q1" => Quartil::Primeiro,
+        "med" => Quartil::Mediana,
+        "q3" => Quartil::Terceiro,
+        _ => return resultado(medida),
+    };
+    Resultado::Numero {
+        texto: texto_do_quartil(a, quartil, medida),
+        valor: medida.valor(),
+    }
 }
 
 // ------------------------------------------------------------------- textos
@@ -296,20 +351,21 @@ fn linha(tecla: &str, n: u64) -> String {
 }
 
 fn fatos(a: &Amostra) -> Vec<(String, String)> {
-    let v = |valor: f64| numero(valor, ALGARISMOS_VISOR);
+    let v = |valor: f64| da_lista(a, valor);
+    let mediana = a.quartil(Quartil::Mediana);
     let (menor, maior) = a.extremos();
     let atipicos = a.atipicos();
     let quais = if atipicos.is_empty() {
         frase("nenhum", "none").to_owned()
     } else {
-        enumera(&atipicos, MAIS_ATIPICOS)
+        enumera(a, &atipicos, MAIS_ATIPICOS)
     };
     [
         (frase("Soma", "Sum"), a.total().texto(ALGARISMOS_VISOR)),
         (frase("Média", "Mean"), a.media().texto(ALGARISMOS_VISOR)),
         (
             frase("Mediana", "Median"),
-            a.quartil(Quartil::Mediana).texto(ALGARISMOS_VISOR),
+            texto_do_quartil(a, Quartil::Mediana, &mediana),
         ),
         (frase("Desvio amostral", "Sample SD"), fato(a.desvio())),
         (
@@ -326,12 +382,8 @@ fn fatos(a: &Amostra) -> Vec<(String, String)> {
 }
 
 /// `2; 3; 5; …`
-fn enumera(valores: &[f64], ate: usize) -> String {
-    let mut textos: Vec<String> = valores
-        .iter()
-        .take(ate)
-        .map(|v| numero(*v, ALGARISMOS_VISOR))
-        .collect();
+fn enumera(a: &Amostra, valores: &[f64], ate: usize) -> String {
+    let mut textos: Vec<String> = valores.iter().take(ate).map(|v| da_lista(a, *v)).collect();
     if valores.len() > ate {
         textos.push("…".to_owned());
     }
@@ -358,7 +410,7 @@ fn moda(a: &Amostra) -> (Resultado, Vec<Passo>) {
         return (Resultado::Texto(texto), vec![passo(titulo, conta)]);
     }
     if let [moda] = modas[..] {
-        let texto = numero(moda, ALGARISMOS_VISOR);
+        let texto = da_lista(a, moda);
         let conta = frase(
             format!("{texto} aparece {vezes} vezes, mais que qualquer outro"),
             format!("{texto} appears {vezes} times, more than any other"),
@@ -369,13 +421,13 @@ fn moda(a: &Amostra) -> (Resultado, Vec<Passo>) {
             vec![passo(titulo, conta)],
         );
     }
-    let (quantas, todas) = (modas.len(), enumera(&modas, 20));
+    let (quantas, todas) = (modas.len(), enumera(a, &modas, 20));
     let conta = frase(
         format!("{quantas} valores aparecem {vezes} vezes cada um: {todas}"),
         format!("{quantas} values appear {vezes} times each: {todas}"),
     );
     (
-        Resultado::Texto(enumera(&modas, MAIS_MODAS)),
+        Resultado::Texto(enumera(a, &modas, MAIS_MODAS)),
         vec![passo(titulo, conta)],
     )
 }
@@ -415,7 +467,7 @@ fn passo_do_quartil(a: &Amostra, quartil: Quartil, total: &Medida) -> Vec<Passo>
     let quartos = a.posicao(quartil);
     let (i, resto) = ((quartos / 4) as usize, quartos % 4);
     let quarto = |v: u64| numero(v as f64 / 4.0, ALGARISMOS_VISOR);
-    let v = |i: usize| numero(a.ordenados[i], ALGARISMOS_PARCELA);
+    let v = |i: usize| dado(a.ordenados[i]);
     let fracao = quarto(quartil as u64);
     let mut passos = vec![passo(
         frase(
@@ -431,7 +483,7 @@ fn passo_do_quartil(a: &Amostra, quartil: Quartil, total: &Medida) -> Vec<Passo>
                 "Pegue o valor dessa posição",
                 "Take the value at that position",
             ),
-            total,
+            v(i),
         )
     } else {
         let menos = if a.ordenados[i] < 0.0 {
@@ -491,7 +543,7 @@ fn passos(a: &Amostra, tecla: &str, medida: &Medida) -> Result<Vec<Passo>, Erro>
         ],
         "cv" => {
             let modulo = p(&a.media()).trim_start_matches('−').to_owned();
-            let cem = Medida::de_f64(medida.aproximado() * 100.0, medida.erro() * 100.0);
+            let cem = medida.em_porcentagem();
             vec![
                 passo(
                     frase(
@@ -514,7 +566,12 @@ fn passos(a: &Amostra, tecla: &str, medida: &Medida) -> Result<Vec<Passo>, Erro>
             format!("{} / √{} = {total}", p(&a.desvio()?), a.n()),
         )],
         "mg" => {
-            let media = numero(a.media_dos_logaritmos(), ALGARISMOS_PARCELA);
+            let media = medida.logaritmo();
+            // Um erro no expoente vira erro relativo na exponencial: contam as
+            // casas, e não os algarismos. `ln` garante até meia unidade da 15ª.
+            let inteiros = media.abs().max(1.0).log10() as usize + 1;
+            let erro = f64::EPSILON * media.abs().max(1.0);
+            let media = numero_com_erro(media, erro, ALGARISMOS_PARCELA + inteiros);
             vec![
                 passo(
                     frase("Tire a média dos logaritmos", "Average the logarithms"),
@@ -528,7 +585,7 @@ fn passos(a: &Amostra, tecla: &str, medida: &Medida) -> Result<Vec<Passo>, Erro>
         }
         "mh" => {
             let n = a.n();
-            let inversos = Medida::de_f64(n as f64 / medida.aproximado(), 0.0);
+            let inversos = a.soma_dos_inversos(medida);
             vec![passo(
                 frase(
                     "Divida n pela soma dos inversos",
@@ -548,21 +605,24 @@ fn passos(a: &Amostra, tecla: &str, medida: &Medida) -> Result<Vec<Passo>, Erro>
                 ),
             ),
         ],
-        _ => vec![
-            passo_da_media(a),
-            passo(
-                frase(
-                    "Divida o 4º momento por σ⁴ e tire 3",
-                    "Divide the 4th moment by σ⁴ and subtract 3",
+        _ => {
+            let algarismos = a.curtose_com_3().para_subtrair(medida, ALGARISMOS_PARCELA);
+            vec![
+                passo_da_media(a),
+                passo(
+                    frase(
+                        "Divida o 4º momento por σ⁴ e tire 3",
+                        "Divide the 4th moment by σ⁴ and subtract 3",
+                    ),
+                    format!(
+                        "{} / {} − 3 = {total}",
+                        exata(&a.momento(true)).texto(algarismos),
+                        a.potencia_do_desvio(true).texto(algarismos)
+                    ),
                 ),
-                format!(
-                    "{} / {} − 3 = {total}",
-                    p(&exata(&a.momento(true))),
-                    p(&a.potencia_do_desvio(true))
-                ),
-            ),
-            passo(frase("Leia", "Read it"), leitura_da_curtose(&total, medida)),
-        ],
+                passo(frase("Leia", "Read it"), leitura_da_curtose(&total, medida)),
+            ]
+        }
     })
 }
 

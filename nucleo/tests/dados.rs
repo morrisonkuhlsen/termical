@@ -15,6 +15,10 @@ const TECLAS: [&str; 15] = [
     "m", "med", "mo", "s", "s2", "q1", "q3", "iq", "cv", "ep", "sp", "mg", "mh", "as", "cu",
 ];
 
+const IDS: [&str; 14] = [
+    "m", "med", "s", "s2", "q1", "q3", "iq", "cv", "ep", "sp", "as", "cu", "mg", "mh",
+];
+
 /// Listas sorteadas em R 4.6.2 (`set.seed(4)`) e o que ele dá para elas, na ordem
 /// m med s s2 q1 q3 iq cv ep sp as cu e, só com positivos, mg mh. Quartis por
 /// `quantile(type = 7)`; `sd`, `var` e, para a forma, os momentos por `mean`.
@@ -146,11 +150,8 @@ fn perto(obtido: f64, esperado: f64, tolerancia: f64, contexto: &str) {
 
 #[test]
 fn listas_conferidas_em_r() {
-    let ids = [
-        "m", "med", "s", "s2", "q1", "q3", "iq", "cv", "ep", "sp", "as", "cu", "mg", "mh",
-    ];
     for (lista, esperados) in LISTAS {
-        for (id, esperado) in ids.iter().zip(esperados) {
+        for (id, esperado) in IDS.iter().zip(esperados) {
             perto(valor(&format!("dad.{id}"), lista), *esperado, 1e-12, id);
         }
     }
@@ -184,21 +185,317 @@ fn digitado_comprido_e_exato() {
     assert_eq!(texto("as", lista), "0");
 }
 
-/// O que veio de outra conta chega arredondado, e o ruído não vira resultado.
+/// Entradas de 15 a 17 algarismos, com os esperados em `Fraction` e `Decimal` de
+/// 80 algarismos do Python, na mesma ordem de [`LISTAS`]. Cada valor vale pelo
+/// decimal escrito. A 1ª, a 2ª e a 3ª são os defeitos 4, 2 e 8 do parecer da fase 4.
+const LONGAS: [(&[f64], &[f64]); 7] = [
+    (
+        &[0.123456789012341, 0.123456789012342, 0.123456789012344],
+        &[
+            0.12345678901234233,
+            0.123456789012342,
+            1.5275252316519466e-15,
+            2.3333333333333334e-30,
+            0.1234567890123415,
+            0.123456789012343,
+            1.5e-15,
+            1.2372954487737694e-14,
+            8.819171036881969e-16,
+            1.247219128924647e-15,
+            0.3818017741606063,
+            -1.5,
+            0.12345678901234233,
+            0.12345678901234233,
+        ],
+    ),
+    (
+        &[0.0001, 0.0002, 0.0003, 0.0004, 142857142857.14285],
+        &[
+            28571428571.42877,
+            0.0003,
+            63887656499.99387,
+            4.08163265306121e+21,
+            0.0002,
+            0.0004,
+            0.0002,
+            2.2360679774997703,
+            28571428571.42852,
+            57142857142.85704,
+            1.5,
+            0.25,
+            0.20277884280293287,
+            0.00023999999999999992,
+        ],
+    ),
+    (
+        &[
+            0.3,
+            0.30000000000000004,
+            0.30000000000000004,
+            0.29999999999999993,
+            0.1,
+        ],
+        &[
+            0.26,
+            0.3,
+            0.08944271909999159,
+            0.008,
+            0.29999999999999993,
+            0.30000000000000004,
+            1.1e-16,
+            0.34401045807689073,
+            0.04,
+            0.08,
+            -1.5,
+            0.25,
+            0.2408224685280692,
+            0.21428571428571427,
+        ],
+    ),
+    (
+        &[
+            86.58723979019295,
+            0.00804144125101057,
+            11.003715147896656,
+            -85.56733920118528,
+            19.31075993743605,
+            -0.114583960127432,
+            -0.003650131354367916,
+            -0.0031857319860203125,
+            -8.669651291120475,
+        ],
+        &[
+            2.5057051112225657,
+            -0.0031857319860203125,
+            43.777528306574446,
+            1916.471984632927,
+            -0.114583960127432,
+            11.003715147896656,
+            11.118299108024088,
+            17.47114140067936,
+            14.592509435524816,
+            41.2738495055531,
+            -0.13407050594421696,
+            1.2212158320001794,
+        ],
+    ),
+    (
+        &[
+            1000000.347657852,
+            1000000.8051359011,
+            1000000.51358755,
+            1000000.72311197,
+            1000000.557450537,
+            1000000.28760194,
+            1000000.87647481,
+            1000000.71641535,
+            1000000.0247393015,
+            1000000.368844601,
+        ],
+        &[
+            1000000.5221019812,
+            1000000.5355190434,
+            0.2669688915944536,
+            0.07127238907917112,
+            1000000.3529545392,
+            1000000.721437815,
+            0.36848327575,
+            2.6696875220953916e-07,
+            0.08442297618490545,
+            0.25326892855471633,
+            -0.38260615309433893,
+            -0.7898014702954159,
+            1000000.5221019492,
+            1000000.5221019171,
+        ],
+    ),
+    (
+        &[
+            0.01359001430771326,
+            2416848940.9861736,
+            0.918167704541003,
+            0.016242004516651056,
+            1024242862.10561,
+            10048732615.4979,
+            185124974.1453045,
+            16966602421.34719,
+            2.04543669008588,
+            64.9216832696473,
+            43169079.980504274,
+            3.607423031764505,
+            2.8962305379894486e-10,
+            0.0202222146057681,
+        ],
+        &[
+            2191765783.257532,
+            34.2645531507059,
+            5026967815.923168,
+            2.5270405422327345e+19,
+            0.24470858708957682,
+            814463390.1155336,
+            814463389.870825,
+            2.293569803088992,
+            1343513661.5374136,
+            4844107395.959516,
+            2.266296162658843,
+            3.705106657147942,
+            1047.6130703604547,
+            4.054722534201856e-09,
+        ],
+    ),
+    (
+        &[
+            0.3333333333333643,
+            0.3333333333333483,
+            0.3333333333333413,
+            0.3333333333333633,
+            0.3333333333333643,
+            0.3333333333333683,
+            0.3333333333333503,
+            0.3333333333333693,
+        ],
+        &[
+            0.3333333333333587,
+            0.3333333333333638,
+            1.0487237141265704e-14,
+            1.0998214285714285e-28,
+            0.3333333333333498,
+            0.3333333333333653,
+            1.55e-14,
+            3.146171142379472e-14,
+            3.7077982492502015e-15,
+            9.809912079116714e-15,
+            -0.5830633593986551,
+            -1.2260315157025305,
+            0.3333333333333587,
+            0.3333333333333587,
+        ],
+    ),
+];
+
 #[test]
-fn ruido_da_entrada_nao_aparece() {
-    let lista = "0,3 0,30000000000000004 0,30000000000000004";
-    for tecla in ["s", "s2", "iq", "ep", "sp", "cv"] {
-        assert_eq!(visor(tecla, lista), ("0".to_owned(), Some(0.0)), "{tecla}");
+fn listas_longas_conferidas_em_python() {
+    for (lista, esperados) in LONGAS {
+        for (id, esperado) in IDS.iter().zip(esperados) {
+            perto(valor(&format!("dad.{id}"), lista), *esperado, 1e-15, id);
+        }
     }
-    assert!(erro("as", lista).contains("iguais"));
-    assert_eq!(fato("0,30000000000000004 −0,1 −0,2", "Soma"), "0");
-    // Terços de planilha: a média tem 15 algarismos e o visor mostra 10.
-    assert_eq!(texto("m", "0,333333333333333 0,666666666666667"), "0,5");
+}
+
+/// Um valor comprido na ponta não mexe na mediana nem nos quartis dos outros.
+#[test]
+fn valor_comprido_nao_estraga_os_quartis() {
+    let lista = "0,0001 0,0002 0,0003 0,0004 142857142857,14285";
+    for (tecla, esperado) in [
+        ("med", "0,0003"),
+        ("q1", "0,0002"),
+        ("q3", "0,0004"),
+        ("iq", "0,0002"),
+    ] {
+        assert_eq!(texto(tecla, lista), esperado, "{tecla}");
+    }
+    assert_eq!(fato(lista, "Mediana"), "0,0003");
+    let lista = "1,23456789 2,3456789 1234567890,1234567";
     assert_eq!(
-        texto("s", "1000000,3333333334 1000000,6666666666"),
-        "0,2357023"
+        visor("med", lista),
+        ("2,3456789".to_owned(), Some(2.3456789))
     );
+}
+
+/// Valores que só diferem no 15º algarismo têm desvio, e os passos fecham.
+#[test]
+fn diferenca_no_fim_da_desvio() {
+    let lista = "0,123456789012341 0,123456789012342 0,123456789012344";
+    assert_eq!(texto("s", lista), "1,527525232e−15");
+    assert_eq!(texto("s2", lista), "2,333333333e−30");
+    let passos = calcula("s", lista).unwrap().passos;
+    assert_eq!(passos[2].conta, "4,66666666667e−30 / 2 = 2,33333333333e−30");
+    // Os vizinhos da interpolação não parecem iguais.
+    let passos = calcula("q1", lista).unwrap().passos;
+    assert_eq!(
+        passos[1].conta,
+        "0,123456789012341 + 0,5 · (0,123456789012342 − 0,123456789012341) = 0,123456789012"
+    );
+}
+
+/// 0,3 e 0,30000000000000004 são valores diferentes, e não aparecem iguais.
+#[test]
+fn valores_quase_iguais_sao_diferentes() {
+    let lista = "0,3 0,30000000000000004 0,30000000000000004";
+    let longo = "0,30000000000000004";
+    assert_eq!(
+        visor("mo", lista),
+        (longo.to_owned(), Some(0.30000000000000004))
+    );
+    assert_eq!(texto("mo", "0,3 0,30000000000000004"), "não há");
+    assert_eq!(
+        texto("mo", "0,3 0,3 0,30000000000000004 0,30000000000000004"),
+        "0,3; 0,30000000000000004"
+    );
+    assert_eq!(texto("med", lista), longo);
+    assert_eq!(fato(lista, "Mediana"), longo);
+    assert_eq!(fato(lista, "Mínimo"), format!("0,3 e {longo}"));
+    assert_eq!(calcula("med", lista).unwrap().passos[1].conta, longo);
+    // Sozinho na região, basta o visor de sempre.
+    assert_eq!(
+        texto("mo", "1 0,30000000000000004 0,30000000000000004"),
+        "0,3"
+    );
+    assert_eq!(
+        texto("mo", "1 1,00000000001 1,00000000001"),
+        "1,00000000001"
+    );
+}
+
+/// Produto de escalas muito diferentes. Esperados em `Decimal` do Python.
+#[test]
+fn geometrica_erra_poucos_ulp() {
+    for (lista, esperado) in [
+        (vec![2.0, 8.0], 4.0),
+        (vec![0.1; 1000], 0.1),
+        (vec![1e-300, 1e300, 1.7e308], 5.539_658_256_754_465e102),
+        (vec![1e-300; 1000], 1e-300),
+        (vec![1.7e308; 1000], 1.7e308),
+    ] {
+        perto(valor("dad.mg", &lista), esperado, 3e-16, "mg");
+    }
+}
+
+/// O menor `f64` tem um algarismo só; o resultado, tirado dos decimais, tem todos:
+/// √50·10⁻³²⁴ e 2/(1/5 + 1/10)·10⁻³²⁴.
+#[test]
+fn medias_perto_do_menor_f64() {
+    let lista = "5e−324 1e−323";
+    assert_eq!(visor("mg", lista), ("7,071067812e−324".to_owned(), None));
+    assert_eq!(visor("mh", lista), ("6,666666667e−324".to_owned(), None));
+    let passos = calcula("mh", lista).unwrap().passos;
+    assert_eq!(passos[0].conta, "2 / 3e323 = 6,666666667e−324");
+    let passos = calcula("mg", lista).unwrap().passos;
+    assert!(passos[1].conta.ends_with("= 7,071067812e−324"));
+}
+
+/// Com a curtose perto de 3, o "− 3" come algarismos, e as parcelas levam os que
+/// faltam. O esperado vem de `Fraction` do Python: −1,054373525089e−3.
+#[test]
+fn conta_da_curtose_fecha() {
+    let perto_de_3 = "13,6 −2,4 −3,9 −4,2 14,7 3,5 −37,8 −20,4 −6,2";
+    assert_eq!(texto("cu", perto_de_3), "−0,001054373525");
+    for lista in [perto_de_3, "1 2 3 4 5 6 11"] {
+        let saida = calcula("cu", lista).unwrap();
+        let conta = saida.passos[1].conta.replace('−', "-").replace(',', ".");
+        let numeros: Vec<f64> = conta
+            .split([' ', '/', '='])
+            .filter_map(|t| t.parse().ok())
+            .collect();
+        let [quarto, sigma, tres, total] = numeros[..] else {
+            panic!("{conta}");
+        };
+        let refeito = quarto / sigma - tres;
+        assert!(
+            (refeito - total).abs() <= 6e-10 * total.abs().min(1.0),
+            "{conta}"
+        );
+    }
 }
 
 #[test]

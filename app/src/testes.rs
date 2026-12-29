@@ -248,6 +248,9 @@ impl Modo for Grafica {
     }
 }
 
+pub const QUASE_PERFEITA: &str =
+    "1 1,00000000000001\n2 2,00000000000002\n3 3,00000000000001\n4 4,00000000000005";
+
 pub struct Bancada {
     pub ctx: Context,
     pub app: Calculadora,
@@ -789,6 +792,26 @@ fn f8_copia_e_avisa() {
     b.escreve("0");
     let (texto, _) = copia(&mut b);
     assert_eq!(texto, Some(b.visor()));
+}
+
+/// O aviso de ajuste quase perfeito e valores de 17 algarismos cabem no painel.
+#[test]
+fn regressao_quase_perfeita_cabe() {
+    for tamanho in [vec2(800.0, 800.0), vec2(740.0, 560.0)] {
+        for modo in ["reg", "dad"] {
+            let mut b = Bancada::no_modo(modo);
+            b.tamanho = tamanho;
+            b.app.estado.cola(QUASE_PERFEITA);
+            assert!(b.app.estado.resultado().is_ok(), "{}", b.visor());
+            for i in 0..b.app.estado.modo().teclas().len() {
+                b.app.estado.executa(Comando::Funcao(i));
+                for aba in [Aba::Grafico, Aba::Passos, Aba::Valores] {
+                    b.app.estado.executa(Comando::MostraAba(aba));
+                    confere_vazamento(&mut b, &format!("{modo}, tecla {i}, {aba:?}"));
+                }
+            }
+        }
+    }
 }
 
 /// Em Probabilidade e na tabela outras teclas ocupam o lugar de MS e MR.

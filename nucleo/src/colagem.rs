@@ -8,8 +8,12 @@ use crate::modo::Erro;
 ///
 /// Separam os valores: espaço, tabulação, quebra de linha, `;` e a vírgula
 /// seguida de espaço. A vírgula entre dígitos é decimal; em inglês, onde a marca
-/// decimal é o ponto, toda vírgula separa. Uma primeira linha sem nenhum número é
-/// o cabeçalho da planilha e fica de fora.
+/// decimal é o ponto, toda vírgula separa. Uma primeira linha só de palavras é o
+/// cabeçalho da planilha e fica de fora.
+///
+/// O que pode ser lido de dois jeitos é recusado: `1,200` em inglês, que é mil e
+/// duzentos ou dois valores, e em português a vírgula colada só ao valor de
+/// depois, como em `10 ,5`.
 ///
 /// # Errors
 /// Texto sem número, valor que não é número ou linha com outra quantidade de
@@ -17,16 +21,30 @@ use crate::modo::Erro;
 /// fecham as linhas.
 pub fn ler_colagem(texto: &str, colunas: usize) -> Result<Vec<Vec<f64>>, Erro> {
     let colunas = colunas.max(1);
+    // Marca que alguns programas põem no começo do texto (BOM).
+    let texto = texto.trim_start_matches('\u{feff}');
+    if let Some((i, trecho)) = texto
+        .lines()
+        .enumerate()
+        .find_map(|(i, linha)| Some((i + 1, ambiguo(linha)?)))
+    {
+        return Err(dois_jeitos(&trecho, i));
+    }
     let mut linhas: Vec<(usize, Vec<&str>)> = texto
         .lines()
         .enumerate()
         .map(|(i, linha)| (i + 1, separa(linha)))
         .filter(|(_, valores)| !valores.is_empty())
         .collect();
-    let numero = |texto: &str| ler_numero("", texto).ok();
-    // Só o que não tem algarismo é título: "1.5" no lugar de "1,5" é um erro a
-    // mostrar, e não uma linha a pular.
-    let titulo = |t: &&str| !t.contains(|c: char| c.is_ascii_digit());
+    // Planilhas escrevem a potência com E maiúsculo.
+    let numero = |texto: &str| ler_numero("", &texto.replace('E', "e")).ok();
+    // Só palavra é título: "1.5" no lugar de "1,5" ou um valor que falta são erros
+    // a mostrar, e não linhas a pular.
+    let titulo = |t: &&str| {
+        t.contains(char::is_alphabetic)
+            && !t.contains(|c: char| c.is_ascii_digit() || c == '#')
+            && !["na", "n/a", "nan", "null"].contains(&&*t.to_lowercase())
+    };
     if linhas.len() > 1 && linhas[0].1.iter().all(titulo) {
         linhas.remove(0);
     }
@@ -72,6 +90,59 @@ fn separa(linha: &str) -> Vec<&str> {
         .collect()
 }
 
+/// O primeiro trecho da linha que pode ser um número ou dois.
+fn ambiguo(linha: &str) -> Option<String> {
+    let pedacos = |separa: fn(char) -> bool| {
+        linha
+            .split(move |c| c == ';' || separa(c))
+            .map(|t| t.trim_end_matches(','))
+            .filter(|t| !t.is_empty())
+    };
+    if ingles() {
+        if let Some(t) = pedacos(char::is_whitespace).find(|t| com_milhares(t, |c| c == ',')) {
+            return Some(t.to_owned());
+        }
+    } else {
+        let colada = |t: &&str| t.starts_with(',');
+        if let Some(t) = pedacos(char::is_whitespace).skip(1).find(colada) {
+            return Some(t.to_owned());
+        }
+    }
+    // O espaço que não quebra a linha separa milhares: 1 234,5.
+    let estreito = |c: char| matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}');
+    pedacos(|c| c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}'))
+        .find(|t| com_milhares(t, estreito))
+        .map(str::to_owned)
+}
+
+/// `1,234,567.8`: um grupo de até três algarismos e os outros de três.
+fn com_milhares(texto: &str, separa: impl Fn(char) -> bool) -> bool {
+    let sem_sinal = texto.trim_start_matches(['+', '-', '−']);
+    let inteiro = sem_sinal
+        .split(|c: char| !c.is_ascii_digit() && !separa(c))
+        .next()
+        .unwrap_or("");
+    let mut grupos = inteiro.split(separa);
+    let digitos = |g: &str| g.bytes().all(|b| b.is_ascii_digit());
+    let primeiro = grupos
+        .next()
+        .is_some_and(|g| (1..=3).contains(&g.len()) && digitos(g));
+    let mut resto = grupos.peekable();
+    primeiro && resto.peek().is_some() && resto.all(|g| g.len() == 3 && digitos(g))
+}
+
+fn dois_jeitos(texto: &str, linha: usize) -> Erro {
+    let curto: String = texto.chars().take(20).collect();
+    Erro(frase(
+        format!(
+            "Na linha {linha}, “{curto}” pode ser um número ou dois: não separe os milhares e ponha um espaço ou ; entre os valores"
+        ),
+        format!(
+            "In row {linha}, “{curto}” could be one number or two: do not separate thousands, and put a space or ; between values"
+        ),
+    ))
+}
+
 fn nao_e_numero(texto: &str, linha: usize) -> Erro {
     let curto: String = texto.chars().take(20).collect();
     Erro(frase(
@@ -113,6 +184,48 @@ mod testes {
         assert!(um("1.5\n2").is_err());
         usar(Idioma::Ingles);
         assert_eq!(um("1.5,2, -3"), Ok(vec![1.5, 2.0, -3.0]));
+        usar(Idioma::Portugues);
+    }
+
+    /// O que tem duas leituras é recusado, com a linha.
+    #[test]
+    fn duas_leituras() {
+        let um = |t: &str| ler_colagem(t, 1).map(|l| l.concat());
+        for texto in [
+            "10 ,5 ,7",
+            "1\u{a0}234,5",
+            "3 1\u{202f}234\u{202f}567 4",
+            "−1\u{a0}234",
+        ] {
+            let e = um(texto).unwrap_err().0;
+            assert!(e.contains("um número ou dois"), "{texto:?}: {e}");
+        }
+        assert_eq!(
+            um("7\n10 ,5").map_err(|e| e.0.starts_with("Na linha 2")),
+            Err(true)
+        );
+        assert_eq!(um("3\n,5\n7"), Ok(vec![3.0, 0.5, 7.0]));
+        assert_eq!(um("10\u{a0}20 , 30"), Ok(vec![10.0, 20.0, 30.0]));
+        assert_eq!(um("\u{feff}1E3 2,5E-07"), Ok(vec![1000.0, 2.5e-7]));
+        for falta in ["NA\n1\n2", "-\n1\n2", "#N/D\n1\n2"] {
+            assert!(um(falta).is_err(), "{falta}");
+        }
+
+        usar(Idioma::Ingles);
+        for texto in [
+            "Revenue\n1,200\n1,350\n1,500",
+            "1,234.5",
+            "7 -1,234,567",
+            "1,200, 1,350",
+            "$1,200",
+        ] {
+            assert!(um(texto).is_err(), "{texto:?}");
+        }
+        assert!(ler_colagem("1,234\n2,345", 2).is_err());
+        assert_eq!(um("1200,350,1.5"), Ok(vec![1200.0, 350.0, 1.5]));
+        assert_eq!(um("10 ,5 ,7"), Ok(vec![10.0, 5.0, 7.0]));
+        let pares = Ok(vec![vec![1.0, 2.1], vec![2.0, 300.0]]);
+        assert_eq!(ler_colagem("x,y\n1,2.1\n2, 300", 2), pares);
         usar(Idioma::Portugues);
     }
 

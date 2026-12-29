@@ -1,7 +1,8 @@
 //! Regressão linear simples e correlação de uma tabela de x e y.
 
 use super::dados::{
-    ALGARISMOS_PARCELA, escolha_uma_conta, fato, fator, ler_lista, linha_nova, p, passo, resultado,
+    ALGARISMOS_PARCELA, dado, escolha_uma_conta, fato, fator, ler_lista, linha_nova, p, passo,
+    resultado,
 };
 use crate::dados::Medida;
 use crate::expressao::racional::Racional;
@@ -151,7 +152,7 @@ impl Modo for Regressao {
                 fatos.push(fora_dos_dados(menor, maior));
             }
             let onde = frase("ŷ em x", "ŷ at x");
-            let linha = format!("{onde} = {}", numero(x, 15));
+            let linha = format!("{onde} = {}", dado(x));
             (
                 linha,
                 medida.clone(),
@@ -160,6 +161,9 @@ impl Modo for Regressao {
         };
         if matches!(tecla, "tb" | "pb") && pares.n() < POUCOS_PARES {
             fatos.push(poucos_pares());
+        }
+        if pares.quase_perfeito() {
+            fatos.push(quase_perfeito());
         }
         let resultado = match tecla {
             "pb" => resultado_de_p(&medida),
@@ -254,7 +258,7 @@ fn fatos(pares: &Pares) -> Vec<(String, String)> {
 }
 
 fn fora_dos_dados(menor: f64, maior: f64) -> (String, String) {
-    let (menor, maior) = (numero(menor, 10), numero(maior, 10));
+    let (menor, maior) = (dado(menor), dado(maior));
     (
         frase("Atenção", "Caution").to_owned(),
         frase(
@@ -278,6 +282,17 @@ fn poucos_pares() -> (String, String) {
     )
 }
 
+fn quase_perfeito() -> (String, String) {
+    (
+        frase("Atenção", "Caution").to_owned(),
+        frase(
+            "ajuste quase perfeito: sₑ, t e o p-valor podem vir só do arredondamento dos dados",
+            "essentially perfect fit: sₑ, t and the p-value may come only from rounding in the data",
+        )
+        .to_owned(),
+    )
+}
+
 fn dispersao(pares: &Pares, pontos: Vec<(f64, f64)>) -> Grafico {
     let reta = match (pares.inclinacao(), pares.intercepto()) {
         (Ok(b1), Ok(b0)) => Some((b1.aproximado(), b0.aproximado())),
@@ -292,7 +307,7 @@ fn dispersao(pares: &Pares, pontos: Vec<(f64, f64)>) -> Grafico {
 // ------------------------------------------------------------------- passos
 
 fn exato(valor: &Racional) -> String {
-    p(&Medida::exata(valor, 0.0))
+    p(&Medida::exata(valor))
 }
 
 fn passo_da_inclinacao(pares: &Pares) -> Result<Passo, Erro> {
@@ -307,7 +322,7 @@ fn passo_do_intercepto(pares: &Pares) -> Result<Passo, Erro> {
     let (b0, b1) = (pares.intercepto()?, pares.inclinacao()?);
     let (x, y) = (pares.x.media(), pares.y.media());
     // Longe de x = 0 as parcelas são quase iguais e levam mais algarismos.
-    let algarismos = y.para_subtrair(&b0, ALGARISMOS_PARCELA);
+    let algarismos = y.para_subtrair(&b0, ALGARISMOS_PARCELA + 2);
     let t = |m: &Medida| fator(m, m.texto(algarismos));
     Ok(passo(
         frase("Ache o intercepto", "Find the intercept"),
@@ -324,7 +339,7 @@ fn passo_do_intercepto(pares: &Pares) -> Result<Passo, Erro> {
 fn passos_da_previsao(pares: &Pares, x: f64, total: &Medida) -> Result<Vec<Passo>, Erro> {
     let (b0, b1) = (pares.intercepto()?, pares.inclinacao()?);
     let algarismos = b0.para_subtrair(total, ALGARISMOS_PARCELA);
-    let novo = numero(x, 15);
+    let novo = dado(x);
     let novo = if x < 0.0 { format!("({novo})") } else { novo };
     let conta = format!(
         "{} + {} · {novo} = {}",
@@ -372,7 +387,7 @@ fn passos(pares: &Pares, tecla: &str, medida: &Medida) -> Result<Vec<Passo>, Err
             frase("Divida Sxy² por Sxx · Syy", "Divide Sxy² by Sxx · Syy"),
             format!(
                 "{}² / ({xx} · {yy}) = {total}",
-                fator(&Medida::exata(&pares.sxy, 0.0), xy)
+                fator(&Medida::exata(&pares.sxy), xy)
             ),
         )],
         "cov" => vec![passo(

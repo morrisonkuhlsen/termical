@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: morrisonkuhlsen.Termical
+PackageVersion: 0.4.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: termical.exe
+  PortableCommandAlias: termical
+Commands:
+- termical
+ReleaseDate: 2026-12-29
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/morrisonkuhlsen/termical/releases/download/v0.4.0/termical-x86_64-pc-windows-msvc.zip
+  InstallerSha256: A242586542C5B0CC764BB34901225D524E53862F11D2F1158372BA0F1E3458E4
+ManifestType: installer
+ManifestVersion: 1.28.0

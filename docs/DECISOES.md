@@ -2,6 +2,7 @@
 
 Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova em cima.
 
+- A fórmula do Homebrew fica em `empacotamento/homebrew/` e os manifestos do winget em `empacotamento/winget/`; os dois baixam o binário do release. A cada versão mudam, depois de publicado o release, a versão, os links e as somas. A fórmula vai para um tap próprio, porque o `homebrew-core` compila do código e exige projeto já conhecido.
 - O `PKGBUILD` do Arch fica em `empacotamento/aur/termical-bin/` e baixa o binário do release. A cada versão, depois de publicado o release, mudam `pkgver` e as duas somas, e o `.SRCINFO` sai de `makepkg --printsrcinfo`. O cadastro no AUR estava fechado em 2026-12-28; quando reabrir, é esta pasta que vai para lá.
 - Uma tag `v1.2.3` compila e publica o programa de terminal para cinco alvos. O arquivo não leva a versão no nome, para o link do README valer sempre. A janela ainda não entra. Só runners gratuitos e nenhum artefato guardado no Actions, a pedido do Dante.
 - A tecla `n·…·m` é o fatorial que para num número: 60 até 55. Vale o mesmo que `A(60;6)`, mas a pessoa diz onde parar, e não quantos fatores quer. Pedido do Dante.

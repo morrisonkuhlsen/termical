@@ -710,6 +710,7 @@ impl Lei {
         };
         let obtida = self.d.probabilidade(evento)?.p;
         let faixa = self.d.faixa(evento);
+        let resposta = self.x_do_quantil(x);
         let texto = if self.d.discreta() {
             probabilidade(obtida, faixa.is_some())
         } else {
@@ -730,13 +731,13 @@ impl Lei {
         Ok(Saida {
             linha: format!("P(X {sinal} x) = {}{LEI}{}", n(p), self.nome),
             resultado: Resultado::Numero {
-                texto: r(x),
+                texto: resposta.clone(),
                 valor: Some(x),
             },
             passos: if self.d.discreta() {
                 self.passos_quantil_discreto(p, acima, x, obtida)?
             } else {
-                self.passos_quantil(p, acima, x, &texto)?
+                self.passos_quantil(p, acima, &resposta, &texto)?
             },
             fatos,
             grafico: Some(self.grafico(faixa)),
@@ -1083,11 +1084,33 @@ impl Lei {
 
     // --------------------------------------------------------------- quantil
 
+    /// O x do visor, dos passos e da cópia. Com x muito maior que o desvio, ou
+    /// colado em 1 na beta, 10 algarismos não separam os valores: na
+    /// N(1000000; 0,001²), 1000000,002 já é outra probabilidade.
+    fn x_do_quantil(&self, x: f64) -> String {
+        let curto = r(x);
+        let longo = match self.d.momentos().desvio {
+            Momento::Valor(s) => x.abs() > 1000.0 * s,
+            _ => false,
+        };
+        if self.d.discreta() || !(longo || curto == "1") {
+            return curto;
+        }
+        // e^y multiplica o erro relativo de y por |y|: na log-normal os últimos
+        // dos 15 algarismos podem não ser certos.
+        let amplia = match self.d {
+            Distribuicao::LogNormal { .. } => x.ln().abs().max(1.0),
+            _ => 1.0,
+        };
+        let erro = x.abs() * f64::EPSILON * amplia;
+        numero_com_erro(x, erro, ALGARISMOS_DIGITADOS)
+    }
+
     fn passos_quantil(
         &self,
         p: f64,
         acima: bool,
-        x: f64,
+        resposta: &str,
         obtida: &str,
     ) -> Result<Vec<Passo>, Erro> {
         use Distribuicao as D;
@@ -1114,7 +1137,6 @@ impl Lei {
         } else {
             format!("1 − {}", n(p))
         };
-        let resposta = r(x);
         match self.d {
             D::Normal { mu, sigma } | D::LogNormal { mu, sigma } => {
                 // Desfazer a conta em x devolveria z sem os algarismos que μ comeu.
@@ -1187,16 +1209,9 @@ impl Lei {
             )),
         }
         let sinal = if acima { '>' } else { '≤' };
-        // Com x muito maior que o desvio, ou colado em 1 na beta, 10 algarismos não
-        // separam os valores.
-        let x = match self.d.momentos().desvio {
-            Momento::Valor(s) if x.abs() > 1000.0 * s => n(x),
-            _ if resposta == "1" => n(x),
-            _ => resposta,
-        };
         passos.push(passo(
             frase("Confira", "Check"),
-            format!("P(X {sinal} {x}) = {obtida}"),
+            format!("P(X {sinal} {resposta}) = {obtida}"),
         ));
         Ok(passos)
     }

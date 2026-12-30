@@ -45,6 +45,6 @@ Confira na tela os símbolos `Φ χ² ⁻¹ ᵀ ₁ ŷ ⌫ →`; o que faltar na
 - Recalcula a cada tecla. Conta pesada não pode travar: acima de 8 ms, guarde o resultado e só refaça quando a entrada mudar.
 - Ao entrar num campo, o primeiro dígito substitui o valor; ⌫ e ± editam o que está lá.
 - Teclado físico: dígitos, vírgula ou ponto, ⌫, Esc fecha o menu, Tab e setas trocam de campo, Enter vale `=`.
-- `MS` guarda o resultado e `MR` usa no campo ativo, inclusive em outro modo.
+- `MS` guarda o resultado e `MR` usa no campo ativo, inclusive em outro modo. Onde outra tecla toma o lugar delas no teclado, `MS` e o valor guardado viram botões na barra. F6 e F7 valem em todos os modos.
 - Histórico: 12 itens; clicar restaura modo, tecla e campos.
 - Tecla sem uso no momento fica apagada e desativada.

@@ -791,6 +791,69 @@ fn f8_copia_e_avisa() {
     assert_eq!(texto, Some(b.visor()));
 }
 
+/// Em Probabilidade e na tabela outras teclas ocupam o lugar de MS e MR.
+#[test]
+fn memoria_em_todos_os_modos() {
+    const GUARDA: &str = "Guardar o resultado na memória";
+    const USA: &str = "Usar o valor da memória";
+    for modo in modos() {
+        for tamanho in [vec2(800.0, 800.0), vec2(400.0, 800.0), vec2(340.0, 560.0)] {
+            let id = modo.id();
+            let mut b = Bancada::no_modo(id);
+            b.tamanho = tamanho;
+            b.assenta();
+            let quantos =
+                |b: &Bancada, nome| b.app.botoes.iter().filter(|x| x.nome == nome).count();
+            // A tabela abre vazia: aí não há resultado para guardar.
+            if b.app.estado.disponivel(Comando::GuardaMemoria) {
+                assert_eq!(quantos(&b, GUARDA), 1, "{id}");
+                b.clica(GUARDA);
+                assert!(b.app.estado.memoria().is_some(), "{id}");
+            } else {
+                let outro = modos().iter().position(|m| m.id() == "cont").unwrap();
+                let aqui = b.app.estado.atual();
+                b.app.estado.executa(Comando::EscolheModo(outro));
+                b.app.estado.executa(Comando::GuardaMemoria);
+                b.app.estado.executa(Comando::EscolheModo(aqui));
+                b.assenta();
+            }
+            assert_eq!(quantos(&b, USA), 1, "{id}");
+            confere_vazamento(&mut b, &format!("memória em {id}, {tamanho:?}"));
+            let barra = |x: &&Registro| x.grupo == Grupo::Barra;
+            let da_barra: Vec<_> = b.app.botoes.iter().filter(barra).collect();
+            for (i, x) in da_barra.iter().enumerate() {
+                assert!(x.rect.width() >= 24.0, "{id}: {} espremido", x.nome);
+                for y in &da_barra[i + 1..] {
+                    let comum = x.rect.intersect(y.rect);
+                    assert!(!comum.is_positive(), "{id}: {} e {}", x.nome, y.nome);
+                }
+            }
+            b.app.estado.executa(Comando::Limpa);
+            b.clica(USA);
+            assert!(!b.valor().is_empty(), "{id}");
+        }
+    }
+}
+
+#[test]
+fn f6_guarda_e_f7_usa() {
+    let mut b = Bancada::no_modo("prob");
+    b.aperta(Key::F6);
+    let guardado = b.app.estado.memoria().unwrap();
+    let va = modos().iter().position(|m| m.id() == "va").unwrap();
+    b.app.estado.executa(Comando::EscolheModo(va));
+    b.assenta();
+    b.app.estado.executa(Comando::ProximoCampo);
+    b.aperta(Key::F7);
+    let lido = nucleo::formato::ler_numero("P(x)", b.valor()).unwrap();
+    assert_eq!(lido, guardado);
+    b.app.estado.menu = true;
+    b.assenta();
+    b.app.estado.executa(Comando::Limpa);
+    b.aperta(Key::F7);
+    assert_eq!(b.valor(), "", "com o menu aberto o campo não se vê");
+}
+
 #[test]
 fn menu_pelo_teclado() {
     let mut b = Bancada::nova(modos());

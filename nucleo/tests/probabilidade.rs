@@ -644,6 +644,39 @@ fn passos_da_normal() {
     assert_eq!(saida.passos[0].conta, "z = Φ⁻¹(0,95) = 1,644853627");
 }
 
+/// Com x muito maior que o desvio, dez algarismos mudariam a probabilidade.
+#[test]
+fn quantil_mostra_x_na_escala_do_desvio() {
+    let x = |tecla: &str, opcao: &str, campos: &[&str]| {
+        let saida = calcular(tecla, opcao, campos).unwrap();
+        let Resultado::Numero { texto, .. } = saida.resultado else {
+            panic!("{tecla} sem número");
+        };
+        let confira = &saida.passos.last().unwrap().conta;
+        assert!(
+            confira.contains(&format!(" {texto})")),
+            "{confira}: {texto}"
+        );
+        texto
+    };
+    // z de 0,975 é 1,959963984540054.
+    assert_eq!(
+        x("N", "q<=", &["1000000", "0,001", "0,975"]),
+        "1000000,00195996"
+    );
+    assert_eq!(
+        x("N", "q>", &["-1000000", "0,001", "0,975"]),
+        "-1000000,00195996".replace('-', "−")
+    );
+    assert_eq!(x("N", "q<=", &["100", "15", "0,975"]), "129,3994598");
+    // e^y multiplica por 50 o erro relativo de y = 50: o 15º algarismo não é certo
+    // e não aparece. Com 90 dígitos, x = 5,19487732961917655…e21.
+    assert_eq!(
+        x("L", "q<=", &["50", "0,001", "0,975"]),
+        "5,194877329619e21"
+    );
+}
+
 #[test]
 fn as_teclas_de_opcao() {
     for (tecla, de, para) in [

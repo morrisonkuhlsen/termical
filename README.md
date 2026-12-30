@@ -42,6 +42,14 @@ survives, you get an explanation instead of a confident wrong number.
 
 ## Install
 
+**Homebrew**, on macOS or Linux:
+
+```sh
+brew install morrisonkuhlsen/termical/termical
+```
+
+To upgrade, run `brew upgrade termical`. Without Homebrew, use the commands below.
+
 **Linux** (use `aarch64` instead of `x86_64` on ARM):
 
 ```sh

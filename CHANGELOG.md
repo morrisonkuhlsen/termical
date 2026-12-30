@@ -8,6 +8,10 @@ Until 1.0.0, a minor version may contain breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- Install with Homebrew on macOS and Linux: `brew install morrisonkuhlsen/termical/termical` ([#20]).
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

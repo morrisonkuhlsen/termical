@@ -4,7 +4,8 @@
       "Bash(cargo build:*)", "Bash(cargo check:*)", "Bash(cargo clippy:*)", "Bash(cargo fmt:*)",
       "Bash(cargo test:*)", "Bash(cargo tree:*)", "Bash(cargo doc:*)",
       "Bash(./scripts/verificar.sh:*)", "Bash(./scripts/avancar.sh)",
-      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
+      "Bash(python3 .claude/skills/auditar-pr/auditar.py:*)"
     ],
     "deny": ["Edit(/referencia/**)", "Edit(/FASE)", "Edit(/nucleo/tests/referencia.rs)"]
   },

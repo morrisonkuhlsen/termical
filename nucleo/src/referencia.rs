@@ -4,8 +4,10 @@
 //! Só chame funções do núcleo aqui. Nada de fórmula, tabela ou valor fixo.
 //! `None` quer dizer "ainda não existe" e faz o teste da fase falhar.
 
+use crate::dados::Amostra;
 use crate::distribuicoes::Distribuicao;
 use crate::modo::Erro;
+use crate::regressao::Pares;
 use crate::variavel::Tabela;
 use crate::{combinatoria, especiais, eventos, expressao as analisador};
 
@@ -15,8 +17,13 @@ pub fn numerico(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
     if let ("ln_gama", &[x]) = (funcao, args) {
         return Some(Ok(vec![especiais::ln_gama(x)]));
     }
+    if funcao == "dad.mo" {
+        return Some(Amostra::nova(args).map(|a| a.modas().0));
+    }
     let valor = evento(funcao, args)
         .or_else(|| variavel(funcao, args))
+        .or_else(|| dados(funcao, args))
+        .or_else(|| regressao(funcao, args))
         .or_else(|| distribuicao(funcao, args));
     valor.map(|r| r.map(|v| vec![v]))
 }
@@ -54,6 +61,37 @@ fn variavel(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
         "H" => tabela.entropia(),
         _ => return None,
     }))
+}
+
+/// Teclas do modo Dados.
+fn dados(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
+    let id = funcao.strip_prefix("dad.")?;
+    let amostra = match Amostra::nova(args) {
+        Ok(amostra) => amostra,
+        Err(e) => return Some(Err(e)),
+    };
+    amostra
+        .medida(id)
+        .map(|medida| medida.map(|m| m.aproximado()))
+}
+
+/// Teclas do modo Regressão, com x₁ y₁ x₂ y₂ … A previsão recebe antes o x novo.
+fn regressao(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
+    let id = funcao.strip_prefix("reg.")?;
+    let (novo, args) = match (id, args) {
+        ("prever", [novo, resto @ ..]) => (Some(*novo), resto),
+        _ => (None, args),
+    };
+    let lista: Vec<(f64, f64)> = args.as_chunks().0.iter().map(|&[x, y]| (x, y)).collect();
+    let pares = match Pares::novos(&lista) {
+        Ok(pares) => pares,
+        Err(e) => return Some(Err(e)),
+    };
+    let medida = match novo {
+        Some(x) => pares.previsao(x),
+        None => pares.medida(id)?,
+    };
+    Some(medida.map(|m| m.aproximado()))
 }
 
 /// `<D>.<função>`, com os parâmetros da distribuição e depois x ou p.

@@ -900,7 +900,7 @@ fn probabilidade_com_numeros_extremos() {
             let ha_evento = match grafico.unwrap() {
                 Grafico::Curva { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
                 Grafico::Barras { destaque, .. } => destaque.iter().any(|p| p.1 > 0.0),
-                Grafico::Dispersao { .. } => false,
+                Grafico::Histograma { .. } | Grafico::Dispersao { .. } => false,
             };
             let destaque = crate::cores::cores(true, true).destaque;
             let pintou = t.cores_dos_blocos().contains(&destaque);
@@ -958,7 +958,7 @@ fn tabela_pelo_teclado() {
     t.tecla(KeyCode::Enter);
     t.digita("0,5");
     t.tecla(KeyCode::Enter);
-    t.exige("Clique numa linha para corrigir.");
+    t.exige("Clique numa linha para corrigir. Uma");
     assert_eq!(
         em_texto(&t.c.estado.resultado().as_ref().unwrap().resultado),
         "3"
@@ -981,7 +981,7 @@ fn tabela_pelo_teclado() {
     t.tecla(KeyCode::F(9));
     assert!(t.c.estado.tabela().is_empty());
     assert!(!t.mostra("F9 tira"));
-    t.exige("Preencha os campos e aperte Enter.");
+    t.exige("Preencha os campos e aperte Enter, ou");
 }
 
 #[test]
@@ -1031,4 +1031,369 @@ fn tabela_comprida_rola_com_a_escolhida() {
         );
         t.tecla(KeyCode::Down);
     }
+}
+
+// --- Histograma, dispersão e tabela comprida ---
+
+/// Modo com tabela de x e y, um campo fora dela e quinze teclas, como serão os
+/// da fase 4. Cada tecla é um desenho difícil.
+struct Lista;
+
+const LISTAS: [Tecla; 15] = [
+    tecla("reta", Acao::Escolhe),
+    tecla("hist", Acao::Escolhe),
+    tecla("raro", Acao::Escolhe),
+    tecla("uma", Acao::Escolhe),
+    tecla("longe", Acao::Escolhe),
+    tecla("cheio", Acao::Escolhe),
+    tecla("milhão", Acao::Escolhe),
+    tecla("plana", Acao::Escolhe),
+    tecla("só um", Acao::Escolhe),
+    tecla("em pé", Acao::Escolhe),
+    tecla("1e300", Acao::Escolhe),
+    tecla("estoura", Acao::Escolhe),
+    tecla("negativa", Acao::Escolhe),
+    tecla("nuvem", Acao::Escolhe),
+    tecla("tabela", Acao::Escolhe),
+];
+
+/// Mil pontos em volta de uma reta, sempre os mesmos.
+fn mil_pontos() -> Vec<(f64, f64)> {
+    let ponto = |i: i32| {
+        let x = f64::from(i) / 100.0;
+        (x, 3.0 - x + 1.5 * (f64::from(i) * 12.9898).sin())
+    };
+    (0..1000).map(ponto).collect()
+}
+
+fn desenho_da_lista(nome: &str, lista: &str) -> Option<Grafico> {
+    let hist = |de, largura, contagens: &[u32], media| {
+        Some(Grafico::Histograma {
+            de,
+            largura,
+            contagens: contagens.to_vec(),
+            media,
+        })
+    };
+    let pares = |pontos: &[(f64, f64)], reta| {
+        let pontos = pontos.to_vec();
+        Some(Grafico::Dispersao { pontos, reta })
+    };
+    match nome {
+        "hist" => hist(4.5, 0.5, &[1, 3, 7, 12, 9, 4, 0, 1], 6.21),
+        "raro" => hist(-0.3, 0.1, &[700, 350, 0, 0, 0, 1], -0.3),
+        "uma" => hist(2.0, 1.0, &[5], 2.5),
+        "longe" => hist(1e16, 0.5, &[1, 2, 1], 1e16),
+        "cheio" => hist(-1.7e308, 1e308, &[1, 2, 3], f64::NAN),
+        "milhão" => pares(
+            &[
+                (1_000_000.1, 5.0),
+                (1_000_000.2, 1_000_005.0),
+                (1_000_000.4, 3_000_005.0),
+            ],
+            Some((1e7, 5.0 - 1e7 * 1_000_000.1)),
+        ),
+        // O arredondamento da reta não pode virar inclinação na tela.
+        "plana" => pares(
+            &[(1.0, 0.3), (2.0, 0.3), (9.0, 0.3)],
+            Some((1e-17, 0.300_000_000_000_000_04)),
+        ),
+        "só um" => pares(&[(3.0, -7.0)], None),
+        "em pé" => pares(&[(3.0, 1.0), (3.0, 2.0)], None),
+        "1e300" => pares(&[(-1e300, 1e300), (1e300, -1e300)], Some((-1.0, 0.0))),
+        "estoura" => pares(
+            &[(-1.7e308, -1.7e308), (1.7e308, 1.7e308), (0.0, 0.0)],
+            Some((1e10, 0.0)),
+        ),
+        "negativa" => pares(
+            &[(-3.0, -2.0), (0.0, -9.0), (4.0, -8.0)],
+            Some((-0.8, -6.0)),
+        ),
+        "nuvem" => pares(&mil_pontos(), Some((-1.0, 3.0))),
+        "tabela" => {
+            let le = |t: &str| nucleo::formato::ler_numero("", t).unwrap();
+            let linha = |l: &str| l.split_once(' ').map(|(x, y)| (le(x), le(y)));
+            pares(&lista.lines().filter_map(linha).collect::<Vec<_>>(), None)
+        }
+        _ => pares(
+            &[(1.0, 2.1), (2.0, 3.9), (3.0, 6.2), (4.0, 7.8), (5.0, 10.1)],
+            Some((1.99, 0.05)),
+        ),
+    }
+}
+
+impl Modo for Lista {
+    fn id(&self) -> &'static str {
+        "lista"
+    }
+    fn titulo(&self) -> &'static str {
+        "Regressão e correlação"
+    }
+    fn resumo(&self) -> &'static str {
+        "Só para teste"
+    }
+    fn teclas(&self) -> &'static [Tecla] {
+        &LISTAS
+    }
+    fn campos(&self, _tecla: &str, _opcao: &str) -> Vec<Campo> {
+        ["novo x", "novo y", "prever em"]
+            .map(|rotulo| Campo {
+                id: rotulo.to_owned(),
+                rotulo: rotulo.to_owned(),
+                padrao: String::new(),
+                tipo: TipoCampo::Numero,
+            })
+            .to_vec()
+    }
+    fn exemplo(&self) -> Option<String> {
+        Some("1 2,1\n2 3,9\n3 6,2\n4 7,8\n5 10,1".to_owned())
+    }
+    fn colunas(&self, _tecla: &str, _opcao: &str) -> usize {
+        2
+    }
+    fn inclui(&self, entrada: &Entrada) -> Result<String, Erro> {
+        for (campo, texto) in &entrada.campos[..2] {
+            nucleo::formato::ler_numero(campo, texto)?;
+        }
+        Ok(format!("{} {}", entrada.campos[0].1, entrada.campos[1].1))
+    }
+    fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro> {
+        Ok(Saida {
+            linha: format!("Correlação r, {} pares", entrada.lista.lines().count()),
+            resultado: Resultado::Numero {
+                texto: "0,9986518".to_owned(),
+                valor: Some(0.998_651_8),
+            },
+            passos: vec![],
+            fatos: vec![
+                ("Reta".into(), "ŷ = 0,05 + 1,99x".into()),
+                ("r".into(), "0,9986518".into()),
+                ("R²".into(), "0,9973053".into()),
+                ("p-valor da inclinação".into(), "0,00005942".into()),
+            ],
+            grafico: desenho_da_lista(&entrada.tecla, &entrada.lista),
+        })
+    }
+}
+
+impl Tela {
+    fn lista(tecla: &str, colunas: u16, linhas: u16) -> Self {
+        let mut t = Self::com(vec![Box::new(Lista)], colunas, linhas);
+        let i = LISTAS.iter().position(|f| f.id == tecla).unwrap();
+        t.c.executa(Comando::Funcao(i));
+        t.desenha();
+        if !t.c.painel_cabe {
+            t.tecla(KeyCode::F(4));
+        }
+        t
+    }
+
+    /// Lugar, sinal e cores das células com um dos sinais que `serve` aceita.
+    fn celulas(&self, serve: impl Fn(char) -> bool) -> Vec<(u16, u16, ratatui::buffer::Cell)> {
+        let buf = self.t.backend().buffer();
+        let todas = buf.area.positions().map(|p| (p.x, p.y, buf[p].clone()));
+        todas
+            .filter(|(_, _, c)| c.symbol().chars().next().is_some_and(&serve))
+            .collect()
+    }
+}
+
+fn braille(c: char) -> bool {
+    ('\u{2801}'..='\u{28ff}').contains(&c)
+}
+
+#[test]
+fn histograma_e_dispersao_em_qualquer_tamanho() {
+    let c = crate::cores::cores(true, true);
+    for (colunas, linhas) in TAMANHOS {
+        for f in LISTAS {
+            let caso = format!("{} em {colunas}×{linhas}", f.id);
+            let mut t = Tela::lista(f.id, colunas, linhas);
+            // Faixa que não cabe num `f64` fica sem números no eixo.
+            if !["cheio", "estoura"].contains(&f.id) {
+                t.exige("┴─");
+            }
+            let grafico = desenho_da_lista(f.id, "").unwrap();
+            match grafico {
+                Grafico::Histograma { media, .. } => {
+                    let blocos = t.celulas(|c| "▁▂▃▄▅▆▇█".contains(c));
+                    assert!(blocos.iter().all(|(_, _, x)| x.fg == c.barra), "{caso}");
+                    assert!(!blocos.is_empty(), "{caso}");
+                    let mut traco = t.celulas(|c| c == '│');
+                    traco.retain(|(_, _, x)| x.fg == c.destaque);
+                    assert_eq!(!traco.is_empty(), media.is_finite(), "{caso}");
+                    assert!(traco.windows(2).all(|p| p[0].0 == p[1].0), "{caso}");
+                }
+                Grafico::Dispersao { reta, .. } => {
+                    let pontos = t.celulas(braille);
+                    let da_cor = |cor| pontos.iter().filter(|(_, _, x)| x.fg == cor).count();
+                    assert!(da_cor(c.texto) > 0, "{caso}");
+                    let com_reta = reta.is_some() && f.id != "estoura";
+                    assert_eq!(da_cor(c.destaque) > 0, com_reta, "{caso}");
+                    assert!(pontos.iter().all(|(_, _, x)| largura(x.symbol()) == 1));
+                }
+                _ => panic!("{caso}"),
+            }
+            for _ in 0..10 {
+                t.tecla(KeyCode::PageDown);
+            }
+            t.exige("inclinação");
+        }
+    }
+}
+
+/// Alturas, classe vazia, média e marcas nas colunas certas.
+#[test]
+fn histograma_no_terminal() {
+    use crate::grafico::{Cor, desenha};
+    let grafico = desenho_da_lista("hist", "").unwrap();
+    let d = desenha(&grafico, 40, 6).unwrap();
+    let textos: Vec<String> = d
+        .linhas
+        .iter()
+        .map(|l| l.iter().map(|(t, _)| t.as_str()).collect())
+        .collect();
+    assert_eq!(
+        textos,
+        [
+            "               ██│██                    ",
+            "               ██│██▄▄▄▄▄               ",
+            "          ▄▄▄▄▄██│███████               ",
+            "          ███████│███████               ",
+            "     ▄▄▄▄▄███████│████████████          ",
+            "▄▄▄▄▄████████████│████████████     ▄▄▄▄▄",
+        ]
+    );
+    let media = |l: &[(String, Cor)]| l.iter().any(|(_, c)| *c == Cor::MediaNaColuna);
+    assert!(d.linhas.iter().all(|l| media(l)));
+    assert_eq!(d.eixo.chars().position(|c| c == '┴'), Some(5), "o 5");
+    assert_eq!(
+        d.numeros.split_whitespace().collect::<Vec<_>>(),
+        ["5", "6", "7", "8"]
+    );
+    // Uma entre setecentas ainda ocupa o menor bloco.
+    let raro = desenha(&desenho_da_lista("raro", "").unwrap(), 60, 6).unwrap();
+    let ultima: String = raro.linhas[5].iter().map(|(t, _)| t.as_str()).collect();
+    assert!(ultima.ends_with("     ▁▁▁▁▁▁▁▁▁▁"), "{ultima:?}");
+    // Mais classes que colunas.
+    let muitas = Grafico::Histograma {
+        de: 0.0,
+        largura: 1.0,
+        contagens: vec![1; 1000],
+        media: 1000.0,
+    };
+    for colunas in 1..80 {
+        let d = desenha(&muitas, colunas, 3).unwrap();
+        let ocupa: usize = d.linhas[0].iter().map(|(t, _)| largura(t)).sum();
+        assert_eq!(ocupa, colunas);
+    }
+}
+
+#[test]
+fn dispersao_no_terminal() {
+    use crate::grafico::{Cor, desenha};
+    let texto = |id: &str| -> Vec<String> {
+        let d = desenha(&desenho_da_lista(id, "").unwrap(), 20, 5).unwrap();
+        let junta = |l: &Vec<(String, Cor)>| l.iter().map(|(t, _)| t.as_str()).collect();
+        d.linhas.iter().map(junta).collect()
+    };
+    let reta = texto("reta");
+    assert!(
+        reta[0].ends_with(braille) && reta[4].starts_with(braille),
+        "{reta:?}"
+    );
+    // Todos na mesma altura: uma linha só, de ponta a ponta.
+    let plana = texto("plana");
+    let cheias: Vec<_> = plana.iter().filter(|l| !l.trim().is_empty()).collect();
+    assert!(
+        cheias.len() == 1 && cheias[0].chars().all(braille),
+        "{plana:?}"
+    );
+    // Nem mil pontos escondem a reta.
+    let nuvem = desenha(&desenho_da_lista("nuvem", "").unwrap(), 40, 10).unwrap();
+    let da_reta = nuvem
+        .linhas
+        .iter()
+        .flatten()
+        .filter(|(t, c)| *c == Cor::Reta && t.contains(braille));
+    let celulas: usize = da_reta
+        .map(|(t, _)| t.chars().filter(|c| braille(*c)).count())
+        .sum();
+    assert!(celulas >= 40, "{celulas}");
+}
+
+/// Em 80 colunas a célula perde algarismos, e nunca o expoente.
+#[test]
+fn celula_estreita_guarda_o_expoente() {
+    let mut t = Tela::lista("reta", 80, 24);
+    t.evento(&Event::Paste(
+        "1,234567890123456e-7 -9,876543210987654e+250\n123456,78901234567 -0,000123456789012345"
+            .to_owned(),
+    ));
+    assert_eq!(t.c.estado.tabela().len(), 2);
+    for texto in ["e−7", "e250", "123456,78901", "−0,0001234567"] {
+        t.exige(texto);
+    }
+    assert!(!t.mostra("…"), "{}", t.linhas().join("\n"));
+    use comum::estado::valor_que_cabe;
+    for (cabem, esperado) in [
+        (30, "−1,234567890123456e−7"),
+        (12, "−1,234568e−7"),
+        (5, "−1e−7"),
+        (4, "…"),
+    ] {
+        let cabe = |t: &str| largura(t) <= cabem;
+        assert_eq!(valor_que_cabe("−1,234567890123456e−7", cabe), esperado);
+    }
+    assert_eq!(valor_que_cabe("1234567", |t| largura(t) <= 6), "1,23e6");
+}
+
+/// Três linhas de teclas e três campos em 80×24.
+#[test]
+fn quinze_teclas_e_tres_campos_em_80_por_24() {
+    for (colunas, linhas) in [(80, 24), (60, 24), (40, 40)] {
+        let mut t = Tela::lista("reta", colunas, linhas);
+        t.c.painel_cheio = false;
+        t.desenha();
+        for texto in ["0,9986518", "Correlação r, 5 pares", "prever em", "Incluir"] {
+            t.exige(texto);
+        }
+        for i in 0..LISTAS.len() {
+            let alvo = Alvo::Comando(Comando::Funcao(i));
+            assert!(
+                t.c.alvos.iter().any(|(_, a)| *a == alvo),
+                "{i} em {colunas}"
+            );
+        }
+    }
+}
+
+fn com_linhas(n: usize, colunas: u16, linhas: u16) -> Tela {
+    let mut t = Tela::lista("reta", colunas, linhas);
+    let texto: Vec<String> = (0..n)
+        .map(|i| format!("{i}\t{i},123456789012345e-7"))
+        .collect();
+    t.evento(&Event::Paste(texto.join("\n")));
+    assert_eq!(t.c.estado.tabela().len(), n);
+    t
+}
+
+/// Tempo de uma tecla com a tabela à vista. Para medir:
+/// `cargo test --release -p termical tempo_da_tabela -- --nocapture`.
+#[test]
+fn tempo_da_tabela() {
+    let mede = |n| {
+        let mut t = com_linhas(n, 110, 34);
+        while t.c.foco != Foco::Valores(0) {
+            t.tecla(KeyCode::F(4));
+        }
+        let antes = std::time::Instant::now();
+        for _ in 0..50 {
+            t.tecla(KeyCode::Down);
+        }
+        antes.elapsed().as_secs_f64() * 1000.0 / 50.0
+    };
+    let (poucas, mil) = (mede(5), mede(1000));
+    println!("5 linhas: {poucas:.2} ms; 1000 linhas: {mil:.2} ms");
+    assert!(mil < 10.0 * poucas + 5.0, "{mil} contra {poucas}");
 }

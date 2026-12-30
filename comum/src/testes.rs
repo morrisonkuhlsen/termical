@@ -122,7 +122,7 @@ fn sequencia(semente: u64, comandos: usize) {
     };
     // As linhas da tabela e a que está nos campos.
     let linhas_ao_todo = |e: &Estado| {
-        let nos_campos = (0..e.campos().len()).any(|i| !e.valor(i).is_empty());
+        let nos_campos = (0..e.colunas()).any(|i| !e.valor(i).is_empty());
         e.tabela().len() + usize::from(nos_campos)
     };
     let mut guardadas = Vec::new();
@@ -633,6 +633,31 @@ fn corrigir_o_exemplo_com_uma_linha_nova_nos_campos() {
     assert_eq!((e.valor(0), e.valor(1)), ("3", "0,2"));
     assert_eq!(e.tabela().len(), 4);
     assert_eq!(e.tabela()[3], ["5", "0"]);
+}
+
+#[test]
+fn colar_lista_na_tabela() {
+    let mut e = Estado::novo(modos()).unwrap();
+    e.executa(Comando::EscolheModo(modo("va")));
+    e.cola("x\tP(x)\n1\t0,25\n2\t0,75\n");
+    assert_eq!(e.tabela(), [["1", "0,25"], ["2", "0,75"]]);
+    assert_eq!((visor(&e), e.aba()), ("1,75".to_owned(), Aba::Valores));
+    // Uma linha recusada não deixa entrar as outras.
+    for texto in ["3 0,1\n4 1,5", "3 0,1 4", "3 0,1\n4 0.1", "a b"] {
+        e.cola(texto);
+        assert!(e.resultado().is_err(), "{texto}");
+        assert_eq!(e.tabela().len(), 2, "{texto}");
+    }
+    // A mensagem sai na ação seguinte. Um número só vai para o campo, inteiro.
+    e.cola("0,12345678901234567");
+    assert_eq!(visor(&e), "1,75");
+    assert_eq!(ler_numero("x", e.valor(0)), Ok(0.123_456_789_012_345_67));
+    // Fora da tabela, dois números não se juntam num só.
+    e.executa(Comando::EscolheModo(modo("cont")));
+    let antes = e.valor(0).to_owned();
+    e.cola("12 15");
+    assert!(visor(&e).contains("um número só"));
+    assert_eq!(e.valor(0), antes);
 }
 
 /// 1/3 pela memória chega arredondado e ainda assim soma 1.

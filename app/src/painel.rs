@@ -1,5 +1,7 @@
 //! Gráfico, passo a passo e histórico, ao lado da coluna.
 
+use std::ops::Range;
+
 use eframe::egui::{
     Align, Align2, Color32, Label, Layout, Rect, ScrollArea, Stroke, Ui, UiBuilder, pos2, vec2,
 };
@@ -10,7 +12,7 @@ use nucleo::idioma::frase;
 use crate::botao::{Botao, Grupo, Letra, Quadro, corta, escreve};
 use crate::grafico;
 use crate::tema::{self, Peso};
-use comum::estado::{Aba, Comando, Estado};
+use comum::estado::{Aba, Comando, Estado, valor_que_cabe};
 
 /// `rolagem` é quanto o Page Down pediu desde o último quadro.
 pub fn mostra(ui: &mut Ui, q: &mut Quadro, estado: &Estado, rect: Rect, rolagem: f32) {
@@ -250,18 +252,18 @@ fn valores(ui: &mut Ui, q: &mut Quadro, estado: &Estado) {
     let tabela = estado.tabela();
     let aviso = if estado.com_exemplo() {
         frase(
-            "Exemplo. A primeira linha incluída toma o lugar dele.",
-            "Example. The first row you add replaces it.",
+            "Exemplo. A primeira linha incluída ou uma lista colada toma o lugar dele.",
+            "Example. The first row you add, or a list you paste, replaces it.",
         )
     } else if tabela.is_empty() {
         frase(
-            "Preencha os campos e aperte Incluir.",
-            "Fill in the fields and press Add.",
+            "Preencha os campos e aperte Incluir, ou cole uma lista.",
+            "Fill in the fields and press Add, or paste a list.",
         )
     } else {
         frase(
-            "Aperte uma linha para corrigir.",
-            "Press a row to correct it.",
+            "Aperte uma linha para corrigir. Uma lista colada entra no fim.",
+            "Press a row to correct it. A pasted list goes at the end.",
         )
     };
     texto(ui, aviso, tema::T_FUNCAO, Peso::Normal, c.secundario);
@@ -269,60 +271,113 @@ fn valores(ui: &mut Ui, q: &mut Quadro, estado: &Estado) {
     if tabela.is_empty() {
         return;
     }
-    let mut linha = |ui: &mut Ui, celulas: &[&str], indice: Option<usize>| {
-        let (_, rect) = ui.allocate_space(vec2(ui.available_width(), tema::BOTAO_ICONE));
-        if let Some(indice) = indice {
-            q.botao(
-                ui,
-                &Botao {
-                    grupo: Grupo::Painel,
-                    indice,
-                    rect,
-                    nome: &format!("{} {}", frase("Corrigir", "Correct"), celulas.join(", ")),
-                    comando: Comando::Edita(indice),
-                    fundo: c.fundo,
-                    ligado: true,
-                    marcado: None,
-                    dica: false,
-                },
-            );
-        }
-        let largura = rect.width() / celulas.len().max(1) as f32;
-        for (i, celula) in celulas.iter().enumerate() {
-            let area = Rect::from_min_size(
-                pos2(rect.left() + i as f32 * largura, rect.top()),
-                vec2(largura, rect.height()),
-            );
-            escreve(
-                ui,
-                area.shrink2(vec2(tema::VAO, 0.0)),
-                Align2::RIGHT_CENTER,
-                Letra {
-                    texto: celula,
-                    tamanho: tema::T_PASSO,
-                    minimo: tema::T_NUMERO_MINIMO,
-                    peso: Peso::Normal,
-                    cor: if indice.is_some() {
-                        c.texto
-                    } else {
-                        c.secundario
-                    },
-                },
-            );
-        }
+    let rotulos: Vec<&str> = estado.campos()[..estado.colunas()]
+        .iter()
+        .map(|c| c.rotulo.as_str())
+        .collect();
+    let (_, cabecalho) = ui.allocate_space(vec2(ui.available_width(), tema::BOTAO_ICONE));
+    celulas(ui, cabecalho, &rotulos, c.secundario);
+
+    // O lugar de todas as linhas fica reservado, para a barra de rolagem valer,
+    // mas só se desenham as que aparecem e as que as setas alcançam.
+    let n = tabela.len();
+    let altura = tema::BOTAO_ICONE;
+    let (_, todas) = ui.allocate_space(vec2(ui.available_width(), n as f32 * altura));
+    let vista = ui.clip_rect();
+    let indice = |y: f32| ((y - todas.top()) / altura).max(0.0);
+    let a_vista = (indice(vista.top()).floor() as usize).min(n)
+        ..(indice(vista.bottom()).ceil() as usize).min(n);
+    let com_sobra = |r: &Range<usize>| {
+        r.start.saturating_sub(tema::LINHAS_DE_SOBRA)..(r.end + tema::LINHAS_DE_SOBRA).min(n)
     };
-    let rotulos: Vec<&str> = estado.campos().iter().map(|c| c.rotulo.as_str()).collect();
-    linha(ui, &rotulos, None);
-    for (i, celulas) in tabela.iter().enumerate() {
-        linha(ui, celulas, Some(i));
+    let do_foco = match q.foco {
+        Some(Comando::Edita(i)) if i < n => i..i + 1,
+        Some(Comando::LimpaTabela) => n..n,
+        _ => 0..0,
+    };
+    let perto = com_sobra(&a_vista);
+    let do_foco = if do_foco.end == 0 {
+        do_foco
+    } else {
+        com_sobra(&do_foco)
+    };
+    // As que aparecem vêm primeiro: é nelas que o Tab entra.
+    let ordem = a_vista
+        .clone()
+        .chain(perto.clone().filter(|i| !a_vista.contains(i)))
+        .chain(do_foco.clone().filter(|i| !perto.contains(i)));
+    for i in ordem {
+        let valores = &tabela[i];
+        let rect = Rect::from_min_size(
+            pos2(todas.left(), todas.top() + i as f32 * altura),
+            vec2(todas.width(), altura),
+        );
+        let resposta = q.botao(
+            ui,
+            &Botao {
+                grupo: Grupo::Painel,
+                indice: i,
+                rect,
+                nome: &format!("{} {}", frase("Corrigir", "Correct"), valores.join(", ")),
+                comando: Comando::Edita(i),
+                fundo: c.fundo,
+                ligado: true,
+                marcado: None,
+                dica: false,
+            },
+        );
+        // O leitor de tela não vê as linhas que faltam: diz a ele quantas são.
+        ui.ctx().accesskit_node_builder(resposta.id, |no| {
+            no.set_position_in_set(i + 1);
+            no.set_size_of_set(n);
+        });
+        if ui.is_rect_visible(rect) {
+            let livre = todas.width() / valores.len().max(1) as f32 - 2.0 * tema::VAO;
+            let cabe = |t: &str| {
+                let menor =
+                    tema::trabalho(ui.ctx(), t, tema::T_NUMERO_MINIMO, Peso::Normal, c.texto);
+                ui.painter().layout_job(menor).size().x <= livre
+            };
+            let cabem: Vec<String> = valores.iter().map(|v| valor_que_cabe(v, cabe)).collect();
+            let cabem: Vec<&str> = cabem.iter().map(String::as_str).collect();
+            celulas(ui, rect, &cabem, c.texto);
+        }
     }
-    limpar(
-        ui,
-        q,
-        tabela.len(),
-        frase("Limpar tabela", "Clear table"),
-        Comando::LimpaTabela,
-    );
+    // Sem a última linha pronta, a seta pularia as do meio e cairia em Limpar.
+    if perto.end == n || do_foco.end == n {
+        limpar(
+            ui,
+            q,
+            n,
+            frase("Limpar tabela", "Clear table"),
+            Comando::LimpaTabela,
+        );
+    } else {
+        ui.add_space(tema::BOTAO_ICONE);
+    }
+}
+
+/// Uma linha da tabela, com os valores alinhados à direita.
+fn celulas(ui: &Ui, rect: Rect, textos: &[&str], cor: Color32) {
+    let largura = rect.width() / textos.len().max(1) as f32;
+    for (i, texto) in textos.iter().enumerate() {
+        let area = Rect::from_min_size(
+            pos2(rect.left() + i as f32 * largura, rect.top()),
+            vec2(largura, rect.height()),
+        );
+        escreve(
+            ui,
+            area.shrink2(vec2(tema::VAO, 0.0)),
+            Align2::RIGHT_CENTER,
+            Letra {
+                texto,
+                tamanho: tema::T_PASSO,
+                minimo: tema::T_NUMERO_MINIMO,
+                peso: Peso::Normal,
+                cor,
+            },
+        );
+    }
 }
 
 /// Botão no fim da lista, à direita.

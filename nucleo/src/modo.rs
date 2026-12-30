@@ -106,6 +106,15 @@ pub enum Grafico {
         barras: Vec<(f64, f64)>,
         destaque: Vec<(f64, f64)>,
     },
+    /// Colunas encostadas, da esquerda para a direita, a primeira a partir de `de`.
+    /// `largura` é a de cada classe, maior que zero. `media` é uma linha vertical,
+    /// sempre dentro da faixa.
+    Histograma {
+        de: f64,
+        largura: f64,
+        contagens: Vec<u32>,
+        media: f64,
+    },
     Dispersao {
         pontos: Vec<(f64, f64)>,
         /// (inclinação, intercepto).
@@ -176,9 +185,14 @@ pub trait Modo {
         false
     }
     /// Tabela com que o modo abre, para ele abrir com um resultado. `None` nos
-    /// modos sem tabela. Nos outros, os campos são a linha nova.
+    /// modos sem tabela. Nos outros, os primeiros campos são a linha nova.
     fn exemplo(&self) -> Option<String> {
         None
+    }
+    /// Quantos dos campos, a partir do primeiro, são a linha nova da tabela. Os
+    /// outros são da conta, como o x de uma previsão, e ficam ao incluir.
+    fn colunas(&self, tecla: &str, opcao: &str) -> usize {
+        self.campos(tecla, opcao).len()
     }
     /// A linha nova, pronta para ir ao fim de [`Entrada::lista`].
     ///
@@ -208,6 +222,8 @@ pub fn modos() -> Vec<Box<dyn Modo>> {
         Box::new(crate::modos::variavel::Variavel),
         Box::new(crate::modos::contagem::Contagem),
         Box::new(crate::modos::expressao::Expressao),
+        Box::new(crate::modos::dados::Dados),
+        Box::new(crate::modos::regressao::Regressao),
     ]
 }
 
@@ -228,7 +244,9 @@ mod testes {
                 "Eventos",
                 "Variável aleatória",
                 "Contagem",
-                "Expressão"
+                "Expressão",
+                "Dados",
+                "Regressão"
             ]
         );
         assert_eq!(

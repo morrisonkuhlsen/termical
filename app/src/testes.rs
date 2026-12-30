@@ -248,6 +248,9 @@ impl Modo for Grafica {
     }
 }
 
+pub const QUASE_PERFEITA: &str =
+    "1 1,00000000000001\n2 2,00000000000002\n3 3,00000000000001\n4 4,00000000000005";
+
 pub struct Bancada {
     pub ctx: Context,
     pub app: Calculadora,
@@ -789,6 +792,26 @@ fn f8_copia_e_avisa() {
     b.escreve("0");
     let (texto, _) = copia(&mut b);
     assert_eq!(texto, Some(b.visor()));
+}
+
+/// O aviso de ajuste quase perfeito e valores de 17 algarismos cabem no painel.
+#[test]
+fn regressao_quase_perfeita_cabe() {
+    for tamanho in [vec2(800.0, 800.0), vec2(740.0, 560.0)] {
+        for modo in ["reg", "dad"] {
+            let mut b = Bancada::no_modo(modo);
+            b.tamanho = tamanho;
+            b.app.estado.cola(QUASE_PERFEITA);
+            assert!(b.app.estado.resultado().is_ok(), "{}", b.visor());
+            for i in 0..b.app.estado.modo().teclas().len() {
+                b.app.estado.executa(Comando::Funcao(i));
+                for aba in [Aba::Grafico, Aba::Passos, Aba::Valores] {
+                    b.app.estado.executa(Comando::MostraAba(aba));
+                    confere_vazamento(&mut b, &format!("{modo}, tecla {i}, {aba:?}"));
+                }
+            }
+        }
+    }
 }
 
 /// Em Probabilidade e na tabela outras teclas ocupam o lugar de MS e MR.
@@ -1474,4 +1497,422 @@ fn tabela_na_janela() {
     b.clica("Tirar a última linha");
     assert!(b.app.estado.tabela().is_empty());
     assert!(b.app.botoes.iter().all(|r| r.nome != "Limpar tabela"));
+}
+
+// --- Histograma, dispersão e tabela comprida ---
+
+/// Modo com tabela de x e y, um campo fora dela e quinze teclas, como serão os
+/// da fase 4. Cada tecla é um desenho difícil.
+struct Lista;
+
+const LISTAS: [Tecla; 15] = [
+    tecla("reta", Acao::Escolhe),
+    tecla("hist", Acao::Escolhe),
+    tecla("raro", Acao::Escolhe),
+    tecla("uma", Acao::Escolhe),
+    tecla("longe", Acao::Escolhe),
+    tecla("cheio", Acao::Escolhe),
+    tecla("milhão", Acao::Escolhe),
+    tecla("plana", Acao::Escolhe),
+    tecla("só um", Acao::Escolhe),
+    tecla("em pé", Acao::Escolhe),
+    tecla("1e300", Acao::Escolhe),
+    tecla("estoura", Acao::Escolhe),
+    tecla("negativa", Acao::Escolhe),
+    tecla("nuvem", Acao::Escolhe),
+    tecla("tabela", Acao::Escolhe),
+];
+
+/// Mil pontos em volta de uma reta, sempre os mesmos.
+fn mil_pontos() -> Vec<(f64, f64)> {
+    let ponto = |i: i32| {
+        let x = f64::from(i) / 100.0;
+        (x, 3.0 - x + 1.5 * (f64::from(i) * 12.9898).sin())
+    };
+    (0..1000).map(ponto).collect()
+}
+
+fn desenho_da_lista(nome: &str, lista: &str) -> Option<Grafico> {
+    let hist = |de, largura, contagens: &[u32], media| {
+        Some(Grafico::Histograma {
+            de,
+            largura,
+            contagens: contagens.to_vec(),
+            media,
+        })
+    };
+    let pares = |pontos: &[(f64, f64)], reta| {
+        let pontos = pontos.to_vec();
+        Some(Grafico::Dispersao { pontos, reta })
+    };
+    match nome {
+        "hist" => hist(4.5, 0.5, &[1, 3, 7, 12, 9, 4, 0, 1], 6.21),
+        "raro" => hist(-0.3, 0.1, &[700, 350, 0, 0, 0, 1], -0.3),
+        "uma" => hist(2.0, 1.0, &[5], 2.5),
+        "longe" => hist(1e16, 0.5, &[1, 2, 1], 1e16),
+        "cheio" => hist(-1.7e308, 1e308, &[1, 2, 3], f64::NAN),
+        "milhão" => pares(
+            &[
+                (1_000_000.1, 5.0),
+                (1_000_000.2, 1_000_005.0),
+                (1_000_000.4, 3_000_005.0),
+            ],
+            Some((1e7, 5.0 - 1e7 * 1_000_000.1)),
+        ),
+        // O arredondamento da reta não pode virar inclinação na tela.
+        "plana" => pares(
+            &[(1.0, 0.3), (2.0, 0.3), (9.0, 0.3)],
+            Some((1e-17, 0.300_000_000_000_000_04)),
+        ),
+        "só um" => pares(&[(3.0, -7.0)], None),
+        "em pé" => pares(&[(3.0, 1.0), (3.0, 2.0)], None),
+        "1e300" => pares(&[(-1e300, 1e300), (1e300, -1e300)], Some((-1.0, 0.0))),
+        "estoura" => pares(
+            &[(-1.7e308, -1.7e308), (1.7e308, 1.7e308), (0.0, 0.0)],
+            Some((1e10, 0.0)),
+        ),
+        "negativa" => pares(
+            &[(-3.0, -2.0), (0.0, -9.0), (4.0, -8.0)],
+            Some((-0.8, -6.0)),
+        ),
+        "nuvem" => pares(&mil_pontos(), Some((-1.0, 3.0))),
+        "tabela" => {
+            let le = |t: &str| nucleo::formato::ler_numero("", t).unwrap();
+            let linha = |l: &str| l.split_once(' ').map(|(x, y)| (le(x), le(y)));
+            pares(&lista.lines().filter_map(linha).collect::<Vec<_>>(), None)
+        }
+        _ => pares(
+            &[(1.0, 2.1), (2.0, 3.9), (3.0, 6.2), (4.0, 7.8), (5.0, 10.1)],
+            Some((1.99, 0.05)),
+        ),
+    }
+}
+
+impl Modo for Lista {
+    fn id(&self) -> &'static str {
+        "lista"
+    }
+    fn titulo(&self) -> &'static str {
+        "Regressão e correlação"
+    }
+    fn resumo(&self) -> &'static str {
+        "Só para teste"
+    }
+    fn teclas(&self) -> &'static [Tecla] {
+        &LISTAS
+    }
+    fn campos(&self, _tecla: &str, _opcao: &str) -> Vec<Campo> {
+        ["novo x", "novo y", "prever em"]
+            .map(|rotulo| Campo {
+                id: rotulo.to_owned(),
+                rotulo: rotulo.to_owned(),
+                padrao: String::new(),
+                tipo: TipoCampo::Numero,
+            })
+            .to_vec()
+    }
+    fn exemplo(&self) -> Option<String> {
+        Some("1 2,1\n2 3,9\n3 6,2\n4 7,8\n5 10,1".to_owned())
+    }
+    fn colunas(&self, _tecla: &str, _opcao: &str) -> usize {
+        2
+    }
+    fn inclui(&self, entrada: &Entrada) -> Result<String, Erro> {
+        for (campo, texto) in &entrada.campos[..2] {
+            nucleo::formato::ler_numero(campo, texto)?;
+        }
+        Ok(format!("{} {}", entrada.campos[0].1, entrada.campos[1].1))
+    }
+    fn calcular(&self, entrada: &Entrada) -> Result<Saida, Erro> {
+        Ok(Saida {
+            linha: format!("Correlação r, {} pares", entrada.lista.lines().count()),
+            resultado: Resultado::Numero {
+                texto: "0,9986518".to_owned(),
+                valor: Some(0.998_651_8),
+            },
+            passos: vec![],
+            fatos: vec![
+                ("Reta".into(), "ŷ = 0,05 + 1,99x".into()),
+                ("r".into(), "0,9986518".into()),
+                ("R²".into(), "0,9973053".into()),
+                ("p-valor da inclinação".into(), "0,00005942".into()),
+            ],
+            grafico: desenho_da_lista(&entrada.tecla, &entrada.lista),
+        })
+    }
+}
+
+impl Bancada {
+    pub fn lista(tecla: &str) -> Self {
+        let mut b = Self::nova(vec![Box::new(Lista)]);
+        b.clica(tecla);
+        b
+    }
+
+    /// Com `n` linhas coladas, na aba Valores.
+    pub fn com_linhas(n: usize) -> Self {
+        let mut b = Self::lista("reta");
+        let texto: Vec<String> = (0..n).map(|i| format!("{i}\t{i},5")).collect();
+        b.manda(vec![Event::Paste(texto.join("\n"))]);
+        b.assenta();
+        assert_eq!(b.app.estado.tabela().len(), n);
+        b
+    }
+
+    fn formas(&mut self) -> Vec<ClippedShape> {
+        self.assenta();
+        let saida = self.quadro(vec![]);
+        let formas = saida.shapes.clone();
+        saida.drop_without_applying_deltas();
+        formas
+    }
+
+    /// Centro e raio de cada ponto da dispersão, e as pontas da reta.
+    fn nuvem(&mut self) -> (Vec<(Pos2, f32)>, Option<[Pos2; 2]>) {
+        let formas = self.formas();
+        let circulo = |f: &ClippedShape| match &f.shape {
+            Shape::Circle(c) if c.fill == tema::CLARO.texto => Some((c.center, c.radius)),
+            _ => None,
+        };
+        let reta = |f: &ClippedShape| match &f.shape {
+            Shape::LineSegment { points, stroke }
+                if stroke.color == tema::CLARO.destaque && points[0].x >= 400.0 =>
+            {
+                Some(*points)
+            }
+            _ => None,
+        };
+        (
+            formas.iter().filter_map(circulo).collect(),
+            formas.iter().find_map(reta),
+        )
+    }
+}
+
+/// O plano do gráfico na janela de 800×800.
+const PLANO: Rect = Rect::from_min_max(pos2(420.0, 72.0), pos2(780.0, 352.0));
+
+#[test]
+fn histograma_tem_alturas_vaos_e_media_certos() {
+    let mut b = Bancada::lista("hist");
+    let colunas = pintados(&mut b, tema::CLARO.barra);
+    assert_eq!(colunas.len(), 7, "a classe vazia fica vazia");
+    let passo = PLANO.width() / 8.0;
+    for (r, i) in colunas.iter().zip([0, 1, 2, 3, 4, 5, 7]) {
+        let esquerda = PLANO.left() + i as f32 * passo;
+        assert!((r.left() - esquerda).abs() <= 1.0, "{i}: {r:?}");
+        assert!((r.right() - esquerda - passo).abs() <= 1.0, "{i}: {r:?}");
+        assert!((r.bottom() - PLANO.bottom()).abs() < 0.1, "{r:?}");
+    }
+    assert!((colunas[3].height() / colunas[1].height() - 4.0).abs() < 1e-3);
+    // Média 6,21 numa faixa de 4,5 a 8,5, e a marca do 6 no lugar dela.
+    let (_, media) = b.nuvem();
+    let em = |x: f32| PLANO.left() + (x - 4.5) / 4.0 * PLANO.width();
+    let media = media.unwrap();
+    assert!((media[0].x - em(6.21)).abs() < 0.1 && media[0].x == media[1].x);
+    let formas = b.formas();
+    let seis = textos(&formas)
+        .into_iter()
+        .find(|(t, r, _)| t == "6" && r.left() > 400.0);
+    assert!((seis.unwrap().1.center().x - em(6.0)).abs() < 1.5);
+
+    // Uma entre setecentas aparece, e a média na borda fica no plano.
+    let mut b = Bancada::lista("raro");
+    let colunas = pintados(&mut b, tema::CLARO.barra);
+    assert_eq!(colunas.len(), 3);
+    assert!(colunas[2].height() >= 3.0);
+    assert!(b.nuvem().1.unwrap()[0].x >= PLANO.left() + 1.0);
+}
+
+#[test]
+fn dispersao_e_reta_ficam_no_plano() {
+    for t in LISTAS {
+        let mut b = Bancada::lista(t.id);
+        let (pontos, reta) = b.nuvem();
+        for (centro, raio) in &pontos {
+            let r = Rect::from_center_size(*centro, Vec2::splat(2.0 * raio));
+            assert!(PLANO.contains_rect(r), "{}: {r:?}", t.id);
+        }
+        for p in reta.into_iter().flatten() {
+            assert!(PLANO.expand(0.1).contains(p), "{}: {p:?}", t.id);
+        }
+    }
+    let distancia = |p: Pos2, [a, b]: [Pos2; 2]| {
+        let y = a.y + (b.y - a.y) * (p.x - a.x) / (b.x - a.x);
+        (p.y - y).abs()
+    };
+    // Aqui todo ponto está na reta, e ela vai de ponta a ponta.
+    for id in ["milhão", "plana", "1e300"] {
+        let (pontos, reta) = Bancada::lista(id).nuvem();
+        let reta = reta.unwrap();
+        assert!(
+            pontos.iter().all(|(p, _)| distancia(*p, reta) < 0.1),
+            "{id}"
+        );
+        assert!((reta[0].x - pontos[0].0.x).abs() < 0.1, "{id}");
+        assert!(
+            (reta[1].x - pontos[pontos.len() - 1].0.x).abs() < 0.1,
+            "{id}"
+        );
+    }
+    let (pontos, reta) = Bancada::lista("reta").nuvem();
+    let reta = reta.unwrap();
+    assert!(reta[0].y > reta[1].y, "sobe");
+    // Resíduos de 0,06 e −0,13 em uma faixa de 8,06.
+    assert!(pontos[0].0.y < na_reta(&pontos, reta, 0));
+    assert!(pontos[1].0.y > na_reta(&pontos, reta, 1));
+    // Reta que não cabe num `f64` não aparece torta: não aparece.
+    assert!(Bancada::lista("estoura").nuvem().1.is_none());
+    let (pontos, _) = Bancada::lista("só um").nuvem();
+    assert!((pontos[0].0 - PLANO.center()).length() < 0.1);
+}
+
+/// Altura da reta no x do ponto `i`.
+fn na_reta(pontos: &[(Pos2, f32)], [a, b]: [Pos2; 2], i: usize) -> f32 {
+    a.y + (b.y - a.y) * (pontos[i].0.x - a.x) / (b.x - a.x)
+}
+
+#[test]
+fn listas_cabem_em_toda_janela() {
+    for tamanho in [vec2(800.0, 800.0), vec2(680.0, 560.0), vec2(340.0, 560.0)] {
+        for t in LISTAS {
+            let mut b = Bancada::nova(vec![Box::new(Lista)]);
+            b.tamanho = tamanho;
+            b.assenta();
+            b.clica(t.nome);
+            confere_vazamento(&mut b, &format!("{} em {tamanho:?}", t.id));
+        }
+    }
+}
+
+/// Três linhas de teclas e três campos na menor janela.
+#[test]
+fn quinze_teclas_e_tres_campos_deixam_o_visor() {
+    for [largura, altura] in [[400.0, 800.0], tema::JANELA_MINIMA] {
+        let mut b = Bancada::nova(vec![Box::new(Lista)]);
+        b.tamanho = vec2(largura, altura);
+        b.assenta();
+        let area = Rect::from_min_max(pos2(0.0, tema::BARRA), pos2(largura, altura));
+        let visor = crate::teclado::divide(&b.app.estado, area).visor.height();
+        assert!(visor >= tema::VISOR_MINIMO - 0.5, "{visor}");
+        let teclas = b.app.botoes.iter().filter(|x| x.grupo == Grupo::Funcoes);
+        assert!(teclas.clone().all(|x| x.rect.height() >= 24.0));
+        assert_eq!(teclas.count(), 15);
+    }
+}
+
+#[test]
+fn colar_na_janela() {
+    let mut b = Bancada::lista("tabela");
+    let cola = |b: &mut Bancada, texto: &str| {
+        b.manda(vec![Event::Paste(texto.to_owned())]);
+        b.assenta();
+    };
+    cola(&mut b, "x\ty\n1\t-2,5\n2\t1e-7\n");
+    assert_eq!(b.app.estado.tabela(), [["1", "−2,5"], ["2", "1e−7"]]);
+    assert_eq!(b.app.estado.aba(), Aba::Valores);
+    assert_eq!(b.com_foco().comando, Comando::Campo(0));
+    // Recusada inteira, com o motivo no visor.
+    cola(&mut b, "3 4\n5");
+    assert!(b.visor().contains("Cole 2 valores por linha"));
+    confere_vazamento(&mut b, "colagem recusada");
+    assert_eq!(b.app.estado.tabela().len(), 2);
+    // Um número só vai para o campo; com o menu aberto, nada muda.
+    cola(&mut b, "0,1234567890123");
+    assert_eq!(b.valor(), "0,1234567890123");
+    b.app.estado.menu = true;
+    cola(&mut b, "7 8");
+    assert_eq!(b.app.estado.tabela().len(), 2);
+}
+
+/// Só uma parte da tabela é desenhada, e o teclado passa por ela inteira.
+#[test]
+fn tabela_de_mil_linhas_pelo_teclado() {
+    let seta = |key| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: true,
+        modifiers: Modifiers::NONE,
+    };
+    let mut b = Bancada::com_linhas(1000);
+    let do_painel = |b: &Bancada| {
+        let botoes = b.app.botoes.iter().filter(|x| x.grupo == Grupo::Painel);
+        botoes.count()
+    };
+    assert!((15..60).contains(&do_painel(&b)), "{}", do_painel(&b));
+    for _ in 0..20 {
+        if b.com_foco().grupo == Grupo::Painel {
+            break;
+        }
+        b.aperta(Key::Tab);
+    }
+    assert_eq!(b.com_foco().comando, Comando::Edita(0));
+    // Cinco setas num quadro só, como num quadro atrasado.
+    for i in 1..200 {
+        b.manda(vec![seta(Key::ArrowDown); 5]);
+        assert_eq!(b.com_foco().comando, Comando::Edita(5 * i));
+        assert!(do_painel(&b) < 60);
+    }
+    b.manda(vec![seta(Key::ArrowDown); 4]);
+    assert_eq!(b.com_foco().comando, Comando::Edita(999));
+    // O foco puxa a rolagem até ele.
+    for _ in 0..60 {
+        b.manda(vec![]);
+    }
+    let foco = b.com_foco();
+    assert!(
+        foco.rect.top() > 60.0 && foco.rect.bottom() <= 800.0,
+        "{:?}",
+        foco.rect
+    );
+    let saida = b.quadro(vec![]);
+    let arvore = saida.platform_output.accesskit_update.clone().unwrap();
+    saida.drop_without_applying_deltas();
+    let no = arvore
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == foco.id.accesskit_id());
+    let (_, no) = no.unwrap();
+    assert_eq!(
+        (no.position_in_set(), no.size_of_set()),
+        (Some(1000), Some(1000))
+    );
+    // Rolar para longe não tira o foco da linha.
+    for _ in 0..5 {
+        b.aperta(Key::PageUp);
+        for _ in 0..30 {
+            b.manda(vec![]);
+        }
+    }
+    assert!(b.com_foco().rect.top() > 800.0);
+    assert_eq!(b.com_foco().comando, Comando::Edita(999));
+    b.aperta(Key::ArrowDown);
+    assert_eq!(b.com_foco().comando, Comando::LimpaTabela);
+    b.aperta(Key::ArrowUp);
+    b.aperta(Key::Enter);
+    b.assenta();
+    assert_eq!(b.valor(), "999");
+    assert_eq!(b.app.estado.tabela().len(), 999);
+}
+
+/// Tempo de um quadro com a tabela à vista. Para medir:
+/// `cargo test --release -p app tempo_do_quadro -- --nocapture`.
+#[test]
+fn tempo_do_quadro() {
+    let mede = |b: &mut Bancada| {
+        for _ in 0..30 {
+            b.manda(vec![]);
+        }
+        let antes = std::time::Instant::now();
+        for _ in 0..20 {
+            b.manda(vec![]);
+        }
+        antes.elapsed().as_secs_f64() * 1000.0 / 20.0
+    };
+    let poucas = mede(&mut Bancada::com_linhas(5));
+    let mil = mede(&mut Bancada::com_linhas(1000));
+    println!("5 linhas: {poucas:.2} ms; 1000 linhas: {mil:.2} ms");
+    // A folga é para máquina ocupada: desenhar todas custaria dezenas de vezes.
+    assert!(mil < 10.0 * poucas, "{mil} contra {poucas}");
 }

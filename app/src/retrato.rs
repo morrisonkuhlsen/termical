@@ -7,8 +7,8 @@ use std::path::Path;
 use eframe::egui::epaint::{Mesh, Primitive};
 use eframe::egui::{Color32, ColorImage, Pos2, Rect, TextureId};
 
-use crate::testes::Bancada;
-use comum::estado::Comando;
+use crate::testes::{Bancada, QUASE_PERFEITA};
+use comum::estado::{Aba, Comando};
 
 /// Pixels por ponto, como numa tela de alta densidade.
 const DENSIDADE: f32 = 2.0;
@@ -144,9 +144,30 @@ fn retrato() {
             grava(&format!("{tecla}-{tema}"), &mut b);
         }
     }
+    for tecla in [
+        "reta", "hist", "raro", "milhão", "nuvem", "negativa", "plana",
+    ] {
+        for escuro in [false, true] {
+            let mut b = Bancada::lista(tecla);
+            b.app.estado.escuro = Some(escuro);
+            let tema = if escuro { "escuro" } else { "claro" };
+            grava(&format!("lista-{tecla}-{tema}"), &mut b);
+        }
+    }
+    let mut b = Bancada::com_linhas(1000);
+    grava("tabela-mil", &mut b);
+    b.tamanho = eframe::egui::vec2(680.0, 560.0);
+    grava("tabela-mil-baixa", &mut b);
+    let mut b = Bancada::lista("hist");
+    b.tamanho = eframe::egui::Vec2::from(crate::tema::JANELA_MINIMA);
+    grava("lista-minima", &mut b);
     let mut b = Bancada::grafica("sino");
     b.tamanho = eframe::egui::vec2(680.0, 560.0);
     grava("baixa", &mut b);
+    let mut b = Bancada::no_modo("reg");
+    b.app.estado.cola(QUASE_PERFEITA);
+    b.app.estado.executa(Comando::MostraAba(Aba::Grafico));
+    grava("reg-quase", &mut b);
     // Os modos de verdade, como abrem, com o painel e sem ele.
     for modo in nucleo::modo::modos() {
         let mut b = Bancada::no_modo(modo.id());

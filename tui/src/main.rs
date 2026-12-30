@@ -147,9 +147,7 @@ impl Terminal {
             Event::Key(tecla) if tecla.kind != KeyEventKind::Release => self.tecla(tecla),
             Event::Paste(texto) => {
                 self.foco = Foco::Campos;
-                for c in texto.chars() {
-                    self.estado.digita(c);
-                }
+                self.estado.cola(texto);
                 self.rolagem = 0;
             }
             Event::Mouse(mouse) => match mouse.kind {

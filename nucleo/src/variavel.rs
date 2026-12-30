@@ -6,7 +6,7 @@
 
 use crate::distribuicoes::casas;
 use crate::expressao::racional::Racional;
-use crate::formato::numero;
+use crate::formato::{Decimal, numero};
 use crate::idioma::frase;
 use crate::modo::Erro;
 
@@ -142,9 +142,12 @@ fn nao_soma_um(soma: &Racional, diferenca: &Racional, sobra: bool) -> Erro {
 
 /// Raiz de um valor que pode não caber num `f64`, como 1e400: a raiz cabe.
 fn raiz(valor: &Racional) -> f64 {
-    if valor.e_zero() {
-        return 0.0;
-    }
+    raiz_decimal(valor).valor()
+}
+
+/// Raiz com o erro de um `f64`, mas sem o limite de tamanho dele. `valor` não é
+/// negativo.
+pub(crate) fn raiz_decimal(valor: &Racional) -> Decimal {
     let (decimal, _) = valor.decimal(17);
     // Expoente par, para sair inteiro da raiz.
     let par = decimal.expoente.div_euclid(2);
@@ -154,9 +157,11 @@ fn raiz(valor: &Racional) -> f64 {
         &decimal.digitos,
         resto - decimal.digitos.len() as i32 + 1,
     );
-    // Pelo texto, a potência de dez entra com um arredondamento só.
-    format!("{:e}", mantissa.para_f64().0.sqrt())
-        .split_once('e')
-        .and_then(|(m, e)| format!("{m}e{}", e.parse::<i32>().ok()? + par).parse().ok())
-        .unwrap_or(f64::NAN)
+    // Em decimal, a potência de dez entra sem outro arredondamento.
+    let raiz = Racional::do_digitado(mantissa.para_f64().0.sqrt());
+    let mut decimal = raiz.decimal(17).0;
+    if !decimal.digitos.is_empty() {
+        decimal.expoente += par;
+    }
+    decimal
 }

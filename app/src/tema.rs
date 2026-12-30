@@ -112,6 +112,9 @@ pub const VAO_PASSOS: f32 = 18.0;
 pub const RECUO_PASSO: f32 = 26.0;
 pub const VAO_FATOS: f32 = 12.0;
 pub const BOTAO_LIMPAR: f32 = 160.0;
+/// Linhas da tabela prontas além das que aparecem, e em volta da que tem o foco:
+/// é até onde as setas chegam num quadro só.
+pub const LINHAS_DE_SOBRA: usize = 8;
 /// Passo de rolagem do painel com Page Up e Page Down.
 pub const ROLAGEM: f32 = 300.0;
 
@@ -128,8 +131,18 @@ pub const CURVA: f32 = 2.0;
 /// Quanto da distância entre duas barras a barra ocupa.
 pub const PARTE_BARRA: f32 = 0.8;
 pub const BARRA_MAXIMA: f32 = 48.0;
-/// Raio do ponto na dispersão.
-pub const PONTO: f32 = 3.0;
+/// Vão entre duas colunas do histograma, e a maior parte da coluna que ele toma.
+pub const VAO_COLUNAS: f32 = 1.0;
+pub const PARTE_VAO: f32 = 0.2;
+/// Altura da classe com 1 entre centenas, para não sumir.
+pub const COLUNA_MINIMA: f32 = 3.0;
+/// Raio do ponto na dispersão. Com muitos pontos ele encolhe, para a nuvem não
+/// virar mancha, e a reta passa por cima.
+pub const PONTO: f32 = 5.0;
+pub const PONTO_MIUDO: f32 = 2.5;
+pub const POUCOS_PONTOS: usize = 60;
+/// Respiro entre a nuvem e as bordas do plano.
+pub const FOLGA_NUVEM: f32 = 8.0;
 
 pub const T_RESULTADO: f32 = 48.0;
 /// Abaixo deste tamanho o resultado quebra em linhas em vez de encolher mais.

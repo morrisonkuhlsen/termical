@@ -50,7 +50,7 @@ Statistics terms use the standard Korean textbook terms rather than literal tran
 | Result too large | 결과가 너무 큽니다 |
 | Ans is empty: first compute, with =, a number that fits in it | Ans가 비어 있습니다: 먼저 =로 Ans에 들어갈 숫자를 계산하세요 |
 | The factorial | 팩토리얼 |
-| a value only close to | 근삿값 |
+| a value only close to | 근삿값  |
 | {quem} takes integers from 0 to 1000, and got {perto}{texto} | {quem}은(는) 0부터 1000까지의 정수만 받는데 {perto}{texto}를 받았습니다 |
 | Add | 더하기 |
 | Subtract | 빼기 |
@@ -299,3 +299,85 @@ Statistics terms use the standard Korean textbook terms rather than literal tran
 | graph | 그래프 |
 | Steps | 단계 |
 | calculator | 계산기 |
+| Events | 사건 |
+| Union, conditional, Bayes | 합사건, 조건부확률, 베이즈 정리 |
+| Union | 합사건 |
+| Conditional | 조건부확률 |
+| Intersection | 곱사건 |
+| Total | 전체확률 |
+| Total probability | 전체확률 |
+| Bayes | 베이즈 |
+| Bayes' theorem | 베이즈 정리 |
+| Difference | 차사건 |
+| Indep. | 독립 |
+| Independence check | 독립성 확인 |
+| At least one | 적어도 한 번 |
+| Odds | 오즈 |
+| Odds | 오즈 |
+| Substitute | 대입하기 |
+| Add them and take away the part counted twice | 더한 뒤 두 번 센 부분 빼기 |
+| Neither | 둘 다 아님 |
+| Exactly one | 정확히 하나 |
+| Restrict the space to B | 표본공간을 B로 제한하기 |
+| Use the product rule | 확률의 곱셈정리 이용하기 |
+| Split B into two cases | B를 두 경우로 나누기 |
+| Find P(Aᶜ) | P(Aᶜ) 구하기 |
+| Find the part that comes from A | A에서 오는 부분 구하기 |
+| Divide by the probability of B | B의 확률로 나누기 |
+| P(A) before knowing B | B를 알기 전의 P(A) |
+| Take it from the total | 전체 1에서 빼기 |
+| Take away from A what is also in B | A에서 B에도 속하는 부분 빼기 |
+| Yes | 예 |
+| No | 아니요 |
+| Independent? {conta} and P(A∩B) = {} | 독립입니까? {conta}, P(A∩B) = {} |
+| Multiply P(A) by P(B) | P(A)에 P(B) 곱하기 |
+| Compare with P(A∩B) | P(A∩B)와 비교하기 |
+| Find the chance of none | 한 번도 일어나지 않을 확률 구하기 |
+| None | 한 번도 일어나지 않음 |
+| Divide happening by not happening | 일어날 확률을 일어나지 않을 확률로 나누기 |
+| Log odds | 로그 오즈 |
+| Odds of A = {conta} | A의 오즈 = {conta} |
+| The field “{campo}” takes a probability, from 0 to 1, like 0.4 | “{campo}” 입력란에는 0.4처럼 0부터 1까지의 확률을 넣으세요 |
+| P(A∩B) cannot be greater than {evento}, which is {limite} | P(A∩B)는 {limite}인 {evento}보다 클 수 없습니다 |
+| The union would exceed 1: with this P(A) and P(B), P(A∩B) is at least {minimo} | 합사건의 확률이 1을 넘습니다: 이 P(A)와 P(B)에서는 P(A∩B)가 적어도 {minimo}이어야 합니다 |
+| P(B) must be greater than 0: nothing is conditional on the impossible | P(B)는 0보다 커야 합니다: 불가능한 사건을 조건으로 할 수 없습니다 |
+| P(B) is 0 with these values: B never happens, so there is no P(A\|B) | 이 값에서는 P(B)가 0입니다: B가 절대 일어나지 않으므로 P(A\|B)가 없습니다 |
+| The field “n” takes an integer from 1 to 1000000000 | “n” 입력란에는 1부터 1000000000까지의 정수를 넣으세요 |
+| P(A) must be less than 1: a certain event has no odds against it | P(A)는 1보다 작아야 합니다: 반드시 일어나는 사건은 오즈를 구할 수 없습니다 |
+| Random variable | 확률변수 |
+| Table of x and P(x) | x와 P(x) 표 |
+| Expected value | 기댓값 |
+| Second moment | 2차 적률 |
+| Variance | 분산 |
+| SD(X) | SD(X) |
+| Standard deviation | 표준편차 |
+| Entropy in bits | 비트 단위 엔트로피 |
+| This function has no table | 이 함수에는 표가 없습니다 |
+| P(x) goes from 0 to 1, and for x = {x} it is {p} | P(x)는 0부터 1까지의 값이어야 하는데, x = {x}일 때 {p}입니다 |
+| The table is empty: fill in x and P(x) and add them | 표가 비어 있습니다: x와 P(x)를 입력하고 추가하세요 |
+| The P(x) add up to {soma}: {diferenca} over 1 | P(x)의 합이 {soma}입니다: 1보다 {diferenca} 큽니다 |
+| The P(x) add up to {soma}: {diferenca} short of 1 | P(x)의 합이 {soma}입니다: 1보다 {diferenca} 작습니다 |
+| The table holds up to {MAIS_LINHAS} rows: remove one before adding | 표에는 최대 {MAIS_LINHAS}행까지 넣을 수 있습니다: 하나를 지운 뒤 추가하세요 |
+| The table holds up to {MAIS_LINHAS} rows | 표에는 최대 {MAIS_LINHAS}행까지 넣을 수 있습니다 |
+| Row {} of the table takes two values: x and P(x) | 표의 {}행에는 x와 P(x) 두 값이 필요합니다 |
+| Merge the repeated x | 중복된 x 합치기 |
+| Add up x · P(x) | x · P(x) 모두 더하기 |
+| Add up x² · P(x) | x² · P(x) 모두 더하기 |
+| Subtract E(X)² | E(X)² 빼기 |
+| Add up P(x) · log₂(1/P(x)) | P(x) · log₂(1/P(x)) 모두 더하기 |
+| Values | 값 |
+| values | 값 |
+| Add (a row to the table) | 추가 |
+| Add to the table | 표에 추가 |
+| Remove | 삭제 |
+| Remove the last row | 마지막 행 삭제 |
+| Example. The first row you add, or a list you paste, replaces it. | 예시입니다. 처음 추가하는 행이나 붙여넣은 목록이 이를 대신합니다. |
+| Fill in the fields and press Add, or paste a list. | 입력란을 채우고 추가를 누르거나, 목록을 붙여넣으세요. |
+| Fill in the fields and press Enter, or paste a list. | 입력란을 채우고 Enter를 누르거나, 목록을 붙여넣으세요. |
+| Press a row to correct it. A pasted list goes at the end. | 행을 눌러 수정하세요. 붙여넣은 목록은 맨 끝에 들어갑니다. |
+| Click a row to correct it. A pasted list goes at the end. | 행을 클릭해 수정하세요. 붙여넣은 목록은 맨 끝에 들어갑니다. |
+| Correct | 수정 |
+| correct | 수정 |
+| remove | 삭제 |
+| add | 추가 |
+| Clear table | 표 지우기 |

@@ -8,6 +8,8 @@ Until 1.0.0, a minor version may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - A `PKGBUILD` to install Termical on Arch Linux as a pacman package ([#20]).
@@ -98,7 +100,8 @@ First version, under the name MK Calc.
 [#24]: https://github.com/morrisonkuhlsen/termical/issues/24
 [#34]: https://github.com/morrisonkuhlsen/termical/issues/34
 [#42]: https://github.com/morrisonkuhlsen/termical/issues/42
-[Unreleased]: https://github.com/morrisonkuhlsen/termical/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/morrisonkuhlsen/termical/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/morrisonkuhlsen/termical/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/morrisonkuhlsen/termical/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/morrisonkuhlsen/termical/compare/b23414d...v0.2.0
 [0.1.0]: https://github.com/morrisonkuhlsen/termical/tree/b23414d

@@ -11,6 +11,9 @@ Until 1.0.0, a minor version may contain breaking changes.
 ### Added
 
 - Install with Homebrew on macOS and Linux: `brew install morrisonkuhlsen/termical/termical` ([#20]).
+- Inference mode: 5 confidence intervals, 6 hypothesis tests, minimum sample size, power and Cohen's d. Tests show
+  the statistic, the degrees of freedom, the two-sided p-value and both one-sided ones, with the tails shaded in a
+  plot ([#16]).
 
 ## [0.4.0] - 2026-12-29
 
@@ -96,6 +99,7 @@ First version, under the name MK Calc.
 [#13]: https://github.com/morrisonkuhlsen/termical/issues/13
 [#14]: https://github.com/morrisonkuhlsen/termical/issues/14
 [#15]: https://github.com/morrisonkuhlsen/termical/issues/15
+[#16]: https://github.com/morrisonkuhlsen/termical/issues/16
 [#19]: https://github.com/morrisonkuhlsen/termical/issues/19
 [#20]: https://github.com/morrisonkuhlsen/termical/issues/20
 [#21]: https://github.com/morrisonkuhlsen/termical/issues/21

@@ -541,7 +541,7 @@ const FORMAS: [Tecla; 20] = [
     tecla("d1", Acao::Escolhe),
     tecla("d2", Acao::Escolhe),
     tecla("d3", Acao::Escolhe),
-    tecla("d4", Acao::Escolhe),
+    tecla("caudas", Acao::Escolhe),
     tecla("d5", Acao::Escolhe),
     tecla("≤", Acao::Opcao),
     tecla("<", Acao::Opcao),
@@ -579,6 +579,13 @@ fn forma(nome: &str) -> Option<Grafico> {
             reta: None,
         }),
         "sem" => None,
+        // As duas caudas de um teste, ligadas por um trecho de altura zero.
+        "caudas" => {
+            let mut caudas = morro(-80, -40, 0.05);
+            caudas.extend([(-2.0, 0.0), (2.0, 0.0)]);
+            caudas.extend(morro(40, 80, 0.05));
+            curva(morro(-80, 80, 0.05), caudas)
+        }
         _ => curva(morro(-80, 80, 0.05), morro(20, 80, 0.05)),
     }
 }
@@ -708,6 +715,25 @@ fn grafico_em_colunas_em_qualquer_tamanho() {
     assert_eq!(marcas, ["−4", "−2", "0", "2", "4"]);
     assert!(Tela::grafica("uma", 100, 30).mostra("1234567"));
     assert_eq!(Tela::grafica("zeros", 100, 30).cores_dos_blocos(), []);
+}
+
+/// Num teste bilateral o miolo fica fora: só as caudas têm a cor do evento.
+#[test]
+fn duas_caudas_deixam_o_miolo_de_fora() {
+    let t = Tela::grafica("caudas", 100, 30);
+    let c = crate::cores::cores(true, true);
+    let buf = t.t.backend().buffer();
+    let blocos = |cor| -> Vec<usize> {
+        let celulas = buf.content.iter().enumerate();
+        celulas
+            .filter(|(_, x)| "▁▂▃▄▅▆▇█".contains(x.symbol()) && x.fg == cor)
+            .map(|(i, _)| i % usize::from(buf.area.width))
+            .collect()
+    };
+    let (fora, dentro) = (blocos(c.barra), blocos(c.destaque));
+    let (de, ate) = (fora.iter().min().unwrap(), fora.iter().max().unwrap());
+    assert!(dentro.iter().any(|x| x < de) && dentro.iter().any(|x| x > ate));
+    assert!(!dentro.iter().any(|x| (de..=ate).contains(&x)));
 }
 
 /// A primeira metade fora do evento, a segunda dentro: as cores não se misturam.
@@ -1396,4 +1422,33 @@ fn tempo_da_tabela() {
     let (poucas, mil) = (mede(5), mede(1000));
     println!("5 linhas: {poucas:.2} ms; 1000 linhas: {mil:.2} ms");
     assert!(mil < 10.0 * poucas + 5.0, "{mil} contra {poucas}");
+}
+
+/// Um teste bilateral inteiro: H₀, p no visor, estatística, graus e os dois p
+/// unilaterais, com duas caudas no gráfico.
+#[test]
+fn inferencia_no_terminal() {
+    for (colunas, linhas) in [(100, 40), (80, 24)] {
+        let mut t = no_modo("inf", colunas, linhas);
+        escolhe(&mut t, "t2");
+        t.exige("H₀: μ₁ = μ₂");
+        t.exige("0,01834094887");
+        t.exige("média 2");
+        escolhe(&mut t, "idp");
+        t.exige("suc. 1");
+        t.exige("suc. 2");
+        escolhe(&mut t, "idm");
+        t.exige("[0,8830668; 9,116933]");
+        t.exige("conf. %");
+    }
+    let mut t = no_modo("inf", 100, 50);
+    escolhe(&mut t, "t2");
+    for fato in [
+        "48,16767772",
+        "0,9908295256",
+        "0,009170474433",
+        "rejeita H₀",
+    ] {
+        t.exige(fato);
+    }
 }

@@ -227,7 +227,7 @@ impl Terminal {
             width: coluna - 2 * MARGEM,
             ..corpo
         };
-        let campos = self.estado.campos().len().div_ceil(CAMPOS_POR_LINHA) as u16 * ALTURA_CAMPO;
+        let campos = self.filas_de_campos(dentro.width) as u16 * ALTURA_CAMPO;
         let grade = self.grade(dentro.width.into());
         self.colunas = grade.0;
         let linhas_funcoes = self.funcoes().len().div_ceil(grade.0) as u16;
@@ -466,14 +466,29 @@ impl Terminal {
         });
     }
 
+    /// Filas em que os campos se dividem por igual. Ganham uma segunda quando um
+    /// rótulo seria cortado: “média 1” e “média 2” virariam os dois “média”.
+    fn filas_de_campos(&self, livre: u16) -> usize {
+        let campos = self.estado.campos();
+        let filas = campos.len().div_ceil(CAMPOS_POR_LINHA);
+        let maior = campos.iter().map(|c| largura(&c.rotulo)).max().unwrap_or(0);
+        let na_fila = campos.len().div_ceil(filas.max(1)).max(1);
+        let cabe = usize::from(livre + MARGEM) / na_fila >= maior + usize::from(MARGEM);
+        if filas == 1 && na_fila > 2 && !cabe {
+            2
+        } else {
+            filas
+        }
+    }
+
     fn campos(&mut self, buf: &mut Buffer, c: &Cores, area: Rect) -> Option<Position> {
         let mut cursor = None;
         let n = self.estado.campos().len();
+        let na_fila = n.div_ceil(self.filas_de_campos(area.width).max(1)).max(1);
+        let ocupa = (area.width + MARGEM) / na_fila as u16;
         for i in 0..n {
-            let fila = i / CAMPOS_POR_LINHA;
-            let na_fila = (n - fila * CAMPOS_POR_LINHA).min(CAMPOS_POR_LINHA) as u16;
-            let coluna = (i % CAMPOS_POR_LINHA) as u16;
-            let ocupa = (area.width + MARGEM) / na_fila;
+            let fila = i / na_fila;
+            let coluna = (i % na_fila) as u16;
             let celula = Rect {
                 x: area.x + coluna * ocupa,
                 y: area.y + fila as u16 * ALTURA_CAMPO,

@@ -235,8 +235,10 @@ fn funcoes(ui: &Ui, q: &mut Quadro, estado: &Estado, rect: Rect, escala: f32) {
 
 /// Marca da tecla acesa.
 fn traco(ui: &Ui, rect: Rect, cor: Color32) {
+    // Na tecla encolhida, a margem de baixo poria o traço em cima do rótulo.
+    let abaixo = (rect.height() / 2.0 - tema::MARGEM).max(tema::T_FUNCAO * 0.7);
     let traco = Rect::from_center_size(
-        pos2(rect.center().x, rect.bottom() - tema::MARGEM),
+        pos2(rect.center().x, rect.center().y + abaixo),
         vec2(tema::TRACO_FUNCAO, tema::BARRA_ATIVA),
     );
     ui.painter().rect_filled(traco, 0.0, cor);

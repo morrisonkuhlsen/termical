@@ -9,6 +9,7 @@ pub(crate) mod eventos;
 pub mod expressao;
 pub mod formato;
 pub mod idioma;
+pub(crate) mod inferencia;
 pub mod inteiro;
 pub mod modo;
 pub mod modos;

@@ -94,6 +94,10 @@ pub enum Grafico {
     /// exatamente nas bordas do evento, ou da faixa, e ali os lados descem na
     /// vertical. Densidade que cresce sem limite já vem cortada numa altura
     /// legível, a mesma nos dois.
+    ///
+    /// Duas caudas, como as de um teste bilateral, vêm na mesma lista: a da
+    /// esquerda desce a y = 0 na borda dela, um trecho em y = 0 atravessa o meio, e
+    /// a da direita sobe na vertical onde começa. Esse trecho não tem área a pintar.
     Curva {
         pontos: Vec<(f64, f64)>,
         destaque: Vec<(f64, f64)>,
@@ -224,6 +228,7 @@ pub fn modos() -> Vec<Box<dyn Modo>> {
         Box::new(crate::modos::expressao::Expressao),
         Box::new(crate::modos::dados::Dados),
         Box::new(crate::modos::regressao::Regressao),
+        Box::new(crate::modos::inferencia::Inferencia),
     ]
 }
 
@@ -246,7 +251,8 @@ mod testes {
                 "Contagem",
                 "Expressão",
                 "Dados",
-                "Regressão"
+                "Regressão",
+                "Inferência"
             ]
         );
         assert_eq!(

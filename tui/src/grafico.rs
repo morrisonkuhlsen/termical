@@ -187,23 +187,48 @@ fn curva(pontos: &[(f64, f64)], destaque: &[(f64, f64)], colunas: usize) -> Opti
     let eixo = Eixo::novo(todos().map(|p| p.0))?;
     let maior = topo(todos());
     let coluna = |x: f64| da_fracao(eixo.fracao(x), colunas);
-    let pontas = destaque.iter().map(|p| eixo.fracao(p.0));
-    let (de, ate) = pontas.fold((1.0, 0.0), |(a, b): (f64, f64), f| (a.min(f), b.max(f)));
+    let regioes = regioes(destaque, eixo);
     let mut plano: Vec<Coluna> = (0..colunas)
         .map(|i| {
             let centro = (i as f64 + 0.5) / colunas as f64;
-            let dentro = de < ate && (de..=ate).contains(&centro);
+            let dentro = regioes
+                .iter()
+                .any(|(de, ate)| (*de..=*ate).contains(&centro));
             Coluna {
                 altura: (altura_em(pontos, eixo, centro) / maior).clamp(0.0, 1.0),
                 cor: if dentro { Cor::Evento } else { Cor::Fora },
             }
         })
         .collect();
-    // Evento mais estreito que uma coluna: pinta a que o contém.
-    if de < ate && plano.iter().all(|c| c.cor == Cor::Fora) {
-        plano[da_fracao((de + ate) / 2.0, colunas)].cor = Cor::Evento;
+    // Região mais estreita que uma coluna: pinta a que a contém.
+    for (de, ate) in regioes {
+        let (i, j) = (da_fracao(de, colunas), da_fracao(ate, colunas));
+        if plano[i..=j].iter().all(|c| c.cor == Cor::Fora) {
+            plano[da_fracao((de + ate) / 2.0, colunas)].cor = Cor::Evento;
+        }
     }
     Some((plano, marcas(eixo, false, colunas, coluna)))
+}
+
+/// Trechos do destaque, em frações do eixo. Um pedaço de altura zero separa dois
+/// deles: é assim que as duas caudas de um teste vêm numa lista só.
+fn regioes(destaque: &[(f64, f64)], eixo: Eixo) -> Vec<(f64, f64)> {
+    let mut regioes: Vec<(f64, f64)> = Vec::new();
+    let mut aberta = false;
+    for par in destaque.windows(2) {
+        let (de, ate) = (eixo.fracao(par[0].0), eixo.fracao(par[1].0));
+        if de >= ate {
+            continue;
+        }
+        let pinta = par[0].1 > 0.0 || par[1].1 > 0.0;
+        match regioes.last_mut() {
+            Some(ultima) if pinta && aberta => ultima.1 = ate,
+            _ if pinta => regioes.push((de, ate)),
+            _ => {}
+        }
+        aberta = pinta;
+    }
+    regioes
 }
 
 /// Altura da linha que liga os pontos, na fração `f` do eixo.

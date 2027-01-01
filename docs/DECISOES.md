@@ -2,6 +2,20 @@
 
 Registre aqui o que foi decidido e por quê, uma linha por decisão, a mais nova em cima.
 
+- Fase 5. Inferência calcula em fração exata dos decimais digitados as diferenças, s²/n, os graus de Welch e os quadrados de t e z: só a raiz, o crítico e a cauda arredondam.
+- Fase 5. No teste, o visor e a memória levam o p bilateral. A estatística, os graus e os dois unilaterais ficam nos fatos. p abaixo de 1e−307 aparece como limite e não vai para a memória.
+- Fase 5. A decisão é "rejeita H₀" com p ≤ 0,05, sem folga. Quando o p arredondado do visor se confunde com 0,05, o fato mostra os algarismos que decidiram.
+- Fase 5. O limite de baixo de Wilson sai do produto das duas raízes, sem cancelar perto de zero. Com 0 sucessos ele é exatamente 0; com n sucessos o de cima é exatamente 1.
+- Fase 5. O intervalo de Wald aparece inteiro, mesmo fora de [0; 1] ou [−1; 1], com aviso. Com erro padrão zero, IC Δp dá mensagem.
+- Fase 5. "Poucos" é menos de 5: esperados sob H₀ nos testes z, observados em Wald. Nos t, no n mínimo da média e no poder, o aviso de amostra pequena é com n < 30. Em χ² e F o aviso de normalidade aparece sempre.
+- Fase 5. n mínimo: se z²·razão cai a menos de 1e−14 relativo abaixo de um inteiro, vale o seguinte, porque um a mais cumpre a margem e um a menos pode não cumprir. O mínimo é 1, e acima de 1e12 há mensagem.
+- Fase 5. p previsto 0 ou 1 é recusado no n mínimo: a fórmula daria n = 0. A mensagem sugere 0,5.
+- Fase 5. n de médias e desvios vai de 2 a 1.000.000, com n₁ + n₂ até 1.000.000 em Welch, pela faixa dos graus de liberdade. Em proporções e no poder vai de 1 a 1e15.
+- Fase 5. A confiança começa em 0,001%, e α do poder vai de 2e−300 a 0,99999: além disso α/2 em `f64` não define o crítico com todos os algarismos.
+- Fase 5. Limite de intervalo que não cabe em `f64`, como σ² com s = 1e200, dá mensagem para trocar a unidade. A estatística que não cabe aparece como 1e400, e a cauda sai do logaritmo.
+- Fase 5. Erro de média e de proporção, e σ e s, são campos diferentes. Média, s, n, sucessos e confiança continuam ao trocar de tecla.
+- Fase 5. As duas caudas de um teste vêm num `destaque` só, ligadas por um trecho de altura zero: o contrato não mudou, e o terminal separa as regiões por esse trecho.
+- Fase 5. O intervalo tem 7 algarismos no visor e ganha mais, até 15, quando é estreito e longe de zero: com 7, os limites de 1000000,1 a 1000000,3 pareceriam iguais. Se nem 15 bastam, um aviso manda para o passo a passo, que mostra os limites inteiros.
 - A fórmula do Homebrew fica em `empacotamento/homebrew/` e os manifestos do winget em `empacotamento/winget/`; os dois baixam o binário do release. A cada versão mudam, depois de publicado o release, a versão, os links e as somas. A fórmula vai para um tap próprio, porque o `homebrew-core` compila do código e exige projeto já conhecido.
 - O `PKGBUILD` do Arch fica em `empacotamento/aur/termical-bin/` e baixa o binário do release. A cada versão, depois de publicado o release, mudam `pkgver` e as duas somas, e o `.SRCINFO` sai de `makepkg --printsrcinfo`. O cadastro no AUR estava fechado em 2026-12-28; quando reabrir, é esta pasta que vai para lá.
 - Uma tag `v1.2.3` compila e publica o programa de terminal para cinco alvos. O arquivo não leva a versão no nome, para o link do README valer sempre. A janela ainda não entra. Só runners gratuitos e nenhum artefato guardado no Actions, a pedido do Dante.

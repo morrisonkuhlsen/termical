@@ -15,7 +15,7 @@
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-b7410e?style=flat-square&logo=rust&logoColor=white">
   <img alt="Built with Ratatui" src="https://img.shields.io/badge/TUI-Ratatui-14161c?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2540d8?style=flat-square"></a>
-  <img alt="Status: early development, version 0.4.0" src="https://img.shields.io/badge/status-early%20%C2%B7%200.4.0-8a94a6?style=flat-square">
+  <img alt="Status: early development, version 0.5.0" src="https://img.shields.io/badge/status-early%20%C2%B7%200.5.0-8a94a6?style=flat-square">
 </p>
 
 <p align="center">

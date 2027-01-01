@@ -1,6 +1,6 @@
 # Maintainer: Morrison Kühlsen <https://github.com/morrisonkuhlsen>
 pkgname=termical-bin
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc='Statistics and probability calculator for the terminal'
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,8 @@ conflicts=('termical')
 options=('!strip' '!debug')
 source_x86_64=("termical-$pkgver-x86_64.tar.gz::$url/releases/download/v$pkgver/termical-x86_64-unknown-linux-musl.tar.gz")
 source_aarch64=("termical-$pkgver-aarch64.tar.gz::$url/releases/download/v$pkgver/termical-aarch64-unknown-linux-musl.tar.gz")
-sha256sums_x86_64=('f825e61dc5e2050800689d31a68b0e3875d74c82658619e4db979fb71d9e6177')
-sha256sums_aarch64=('4ad14d1eafc9c3c0c55d3f4cdcd4c91e4eff90e3566c820f6b5c49dbc71a5688')
+sha256sums_x86_64=('1a01695ce4517afbb2bc1eee06250656bf0198482135f326706a1e14cd550d67')
+sha256sums_aarch64=('e3a95fea5a2bfce02e410d76d6ff20116729b5e3ae4262a87f906fdf9957de74')
 
 package() {
   install -Dm755 termical "$pkgdir/usr/bin/termical"

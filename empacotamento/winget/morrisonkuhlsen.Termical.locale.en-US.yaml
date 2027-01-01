@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: morrisonkuhlsen.Termical
-PackageVersion: 0.4.0
+PackageVersion: 0.5.0
 PackageLocale: en-US
 Publisher: Morrison Kühlsen
 PublisherUrl: https://github.com/morrisonkuhlsen
@@ -9,7 +9,7 @@ PublisherSupportUrl: https://github.com/morrisonkuhlsen/termical/issues
 PackageName: Termical
 PackageUrl: https://github.com/morrisonkuhlsen/termical
 License: MIT
-LicenseUrl: https://github.com/morrisonkuhlsen/termical/blob/v0.4.0/LICENSE
+LicenseUrl: https://github.com/morrisonkuhlsen/termical/blob/v0.5.0/LICENSE
 Copyright: Copyright (c) 2026 Morrison Kühlsen and the Termical contributors
 ShortDescription: Statistics and probability calculator for the terminal
 Description: |-
@@ -24,6 +24,6 @@ Tags:
 - statistics
 - terminal
 - tui
-ReleaseNotesUrl: https://github.com/morrisonkuhlsen/termical/releases/tag/v0.4.0
+ReleaseNotesUrl: https://github.com/morrisonkuhlsen/termical/releases/tag/v0.5.0
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

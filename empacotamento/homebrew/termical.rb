@@ -5,23 +5,23 @@ class Termical < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.4.0/termical-aarch64-apple-darwin.tar.gz"
-      sha256 "898d430f016434c483ff35ee705d9f606bd179331261a8807d0d89211a96b43a"
+      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.5.0/termical-aarch64-apple-darwin.tar.gz"
+      sha256 "38df1696f26d296753b8295ad547806c419ff500cc719c4c609e308d57a3497a"
     end
     on_intel do
-      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.4.0/termical-x86_64-apple-darwin.tar.gz"
-      sha256 "a11aacee69782921be44eb9744376a283d8db10d7f97809ae6d29f7fcbe92ad1"
+      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.5.0/termical-x86_64-apple-darwin.tar.gz"
+      sha256 "c5d78a75a7d248a0d2733c10ba32ed4a2f82c8808d31c9eb42331f23976a2799"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.4.0/termical-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "4ad14d1eafc9c3c0c55d3f4cdcd4c91e4eff90e3566c820f6b5c49dbc71a5688"
+      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.5.0/termical-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "e3a95fea5a2bfce02e410d76d6ff20116729b5e3ae4262a87f906fdf9957de74"
     end
     on_intel do
-      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.4.0/termical-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "f825e61dc5e2050800689d31a68b0e3875d74c82658619e4db979fb71d9e6177"
+      url "https://github.com/morrisonkuhlsen/termical/releases/download/v0.5.0/termical-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "1a01695ce4517afbb2bc1eee06250656bf0198482135f326706a1e14cd550d67"
     end
   end
 

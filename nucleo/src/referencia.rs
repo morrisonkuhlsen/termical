@@ -6,6 +6,7 @@
 
 use crate::dados::Amostra;
 use crate::distribuicoes::Distribuicao;
+use crate::inferencia::{self, Desvio, DoisDesvios, DuasMedias, DuasProporcoes, Media, Proporcao};
 use crate::modo::Erro;
 use crate::regressao::Pares;
 use crate::variavel::Tabela;
@@ -19,6 +20,9 @@ pub fn numerico(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
     }
     if funcao == "dad.mo" {
         return Some(Amostra::nova(args).map(|a| a.modas().0));
+    }
+    if let Some(valores) = inferencia(funcao, args) {
+        return Some(valores);
     }
     let valor = evento(funcao, args)
         .or_else(|| variavel(funcao, args))
@@ -92,6 +96,59 @@ fn regressao(funcao: &str, args: &[f64]) -> Option<Result<f64, Erro>> {
         None => pares.medida(id)?,
     };
     Some(medida.map(|m| m.aproximado()))
+}
+
+/// Teclas do modo Inferência. Intervalo dá os dois limites; teste, a estatística e
+/// o p bilateral.
+fn inferencia(funcao: &str, args: &[f64]) -> Option<Result<Vec<f64>, Erro>> {
+    Some(match (funcao, args) {
+        ("im", &[m, s, n, conf]) => Media::nova(m, s, n)
+            .and_then(|a| a.intervalo(conf))
+            .map(|i| i.limites.to_vec()),
+        ("ip", &[x, n, conf]) => Proporcao::nova(x, n)
+            .and_then(|a| a.intervalo(conf))
+            .map(|i| i.limites.to_vec()),
+        ("iv", &[s, n, conf]) => Desvio::novo(s, n)
+            .and_then(|a| a.intervalo(conf))
+            .map(|i| i.limites.to_vec()),
+        ("idm", &[m1, s1, n1, m2, s2, n2, conf]) => DuasMedias::novas([m1, s1, n1, m2, s2, n2])
+            .and_then(|a| a.intervalo(conf))
+            .map(|i| i.limites.to_vec()),
+        ("idp", &[x1, n1, x2, n2, conf]) => DuasProporcoes::novas([x1, n1, x2, n2])
+            .and_then(|a| a.intervalo(conf))
+            .map(|i| i.limites.to_vec()),
+        ("tm", &[m, s, n, mu]) => Media::nova(m, s, n)
+            .and_then(|a| a.teste(mu))
+            .map(|t| t.par().to_vec()),
+        ("tp", &[x, n, p0]) => Proporcao::nova(x, n)
+            .and_then(|a| a.teste(p0))
+            .map(|t| t.par().to_vec()),
+        ("tv", &[s, n, sigma]) => Desvio::novo(s, n)
+            .and_then(|a| a.teste(sigma))
+            .map(|t| t.par().to_vec()),
+        ("t2", &[m1, s1, n1, m2, s2, n2]) => DuasMedias::novas([m1, s1, n1, m2, s2, n2])
+            .and_then(|a| a.teste())
+            .map(|t| t.par().to_vec()),
+        ("tp2", &[x1, n1, x2, n2]) => DuasProporcoes::novas([x1, n1, x2, n2])
+            .and_then(|a| a.teste())
+            .map(|t| t.par().to_vec()),
+        ("tf", &[s1, n1, s2, n2]) => DoisDesvios::novos([s1, n1, s2, n2])
+            .and_then(|a| a.teste())
+            .map(|t| t.par().to_vec()),
+        ("nm", &[sigma, erro, conf]) => {
+            inferencia::minimo_da_media(sigma, erro, conf).map(|m| vec![m.n])
+        }
+        ("np", &[p, erro, conf]) => {
+            inferencia::minimo_da_proporcao(p, erro, conf).map(|m| vec![m.n])
+        }
+        ("pw", &[diferenca, sigma, n, alfa]) => {
+            inferencia::poder(diferenca, sigma, n, alfa).map(|p| vec![p.poder])
+        }
+        ("dc", &[m1, s1, n1, m2, s2, n2]) => {
+            DuasMedias::novas([m1, s1, n1, m2, s2, n2]).map(|a| vec![a.efeito().aproximado()])
+        }
+        _ => return None,
+    })
 }
 
 /// `<D>.<função>`, com os parâmetros da distribuição e depois x ou p.

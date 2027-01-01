@@ -1269,7 +1269,7 @@ impl Lei {
         match self.d {
             Distribuicao::Uniforme { min, max } => caixa(min, max, evento),
             d if d.discreta() => barras(&d, evento),
-            d => curva(&d, evento),
+            d => curva(&d, evento.as_slice()),
         }
     }
 }
@@ -1339,7 +1339,8 @@ fn faixa_do_grafico(d: &Distribuicao) -> (f64, f64) {
     )
 }
 
-fn curva(d: &Distribuicao, evento: Option<(f64, f64)>) -> Grafico {
+/// `regioes` são os trechos a pintar, da esquerda para a direita e sem se cruzar.
+pub(super) fn curva(d: &Distribuicao, regioes: &[(f64, f64)]) -> Grafico {
     /// Par, para o ponto do meio cair no pico das simétricas.
     const TRECHOS: u32 = 240;
     let (x0, x1) = faixa_do_grafico(d);
@@ -1367,15 +1368,22 @@ fn curva(d: &Distribuicao, evento: Option<(f64, f64)>) -> Grafico {
     for (_, y) in &mut pontos {
         *y = y.min(teto);
     }
-    let destaque = evento
-        .map(|(a, b)| (a.max(x0), b.min(x1)))
-        .filter(|(a, b)| a < b)
-        .map_or_else(Vec::new, |(a, b)| {
-            let mut dentro = vec![(a, altura(a).min(teto))];
-            dentro.extend(pontos.iter().filter(|(x, _)| *x > a && *x < b));
-            dentro.push((b, altura(b).min(teto)));
-            dentro
-        });
+    let mut destaque: Vec<(f64, f64)> = Vec::new();
+    for (a, b) in regioes {
+        let (a, b) = (a.max(x0), b.min(x1));
+        if a >= b {
+            continue;
+        }
+        // Entre duas regiões a lista atravessa o vão em y = 0.
+        if let Some(&(fim, _)) = destaque.last()
+            && fim < a
+        {
+            destaque.extend([(fim, 0.0), (a, 0.0)]);
+        }
+        destaque.push((a, altura(a).min(teto)));
+        destaque.extend(pontos.iter().filter(|(x, _)| *x > a && *x < b));
+        destaque.push((b, altura(b).min(teto)));
+    }
     Grafico::Curva { pontos, destaque }
 }
 

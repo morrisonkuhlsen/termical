@@ -399,3 +399,139 @@ text. Please comment on the issue before starting, so two people do not do the s
 | remove | tira | |
 | add | inclui | |
 | Clear table | Limpar tabela | |
+| The standard deviation s | O desvio s | |
+| The standard deviation s₁ | O desvio s₁ | |
+| The standard deviation s₂ | O desvio s₂ | |
+| The number of successes | O número de sucessos | |
+| The number of successes in sample 1 | O número de sucessos da amostra 1 | |
+| The number of successes in sample 2 | O número de sucessos da amostra 2 | |
+| {nome} must be greater than 0 and less than 1 | {nome} precisa ser maior que 0 e menor que 1 | |
+| The confidence must be greater than 0% and less than 100% | A confiança precisa ser maior que 0% e menor que 100% | |
+| The confidence must be at least {menor}% | A confiança precisa ser pelo menos {menor}% | |
+| The interval is beyond the numbers that fit here: change the unit of the data | O intervalo passa dos números que cabem aqui: troque a unidade dos dados | |
+| The standard deviation σ₀ | O desvio σ₀ | |
+| The sum n₁ + n₂ cannot exceed {maior} | A soma n₁ + n₂ não pode passar de {maior} | |
+| The proportion p₀ | A proporção p₀ | |
+| Each sample has only successes or only failures: the Wald standard error is zero, so there is no interval | As duas amostras só têm sucessos ou só fracassos: o erro padrão de Wald é zero, e não há intervalo | |
+| Both samples have only successes, or only failures: with no variation there is nothing to test | As duas amostras só têm sucessos, ou só fracassos: sem variação não há o que testar | |
+| The sample would exceed {maior}: accept a larger error | A amostra passaria de {maior}: aceite um erro maior | |
+| The error | O erro | |
+| The expected proportion must be greater than 0 and less than 1: with no guess, use {meio} | A proporção prevista precisa ser maior que 0 e menor que 1: sem palpite, use {meio} | |
+| The level α | O nível α | |
+| two-sided p | p bilateral | |
+| CI μ | IC μ | |
+| Interval for the mean | Intervalo para a média | |
+| CI p | IC p | |
+| Interval for the proportion | Intervalo para a proporção | |
+| CI σ² | IC σ² | |
+| Interval for the variance | Intervalo para a variância | |
+| CI Δμ | IC Δμ | |
+| Interval for the difference in means (Welch) | Intervalo para a diferença de médias (Welch) | |
+| CI Δp | IC Δp | |
+| Interval for the difference in proportions | Intervalo para a diferença de proporções | |
+| Test for the mean | Teste para a média | |
+| Test for the proportion | Teste para a proporção | |
+| Test for the variance | Teste para a variância | |
+| Test for two means (Welch) | Teste para duas médias (Welch) | |
+| Test for two proportions | Teste para duas proporções | |
+| Test for two variances | Teste para duas variâncias | |
+| Sample size to estimate a mean | Amostra para estimar uma média | |
+| Sample size to estimate a proportion | Amostra para estimar uma proporção | |
+| Power of the z test for the mean | Poder do teste z para a média | |
+| Effect size, Cohen's d | Tamanho de efeito d de Cohen | |
+| mean 1 | média 1 | |
+| mean | média | |
+| mean 2 | média 2 | |
+| succ. 1 | suc. 1 | |
+| successes | sucessos | |
+| succ. 2 | suc. 2 | |
+| error | erro | |
+| expected p | p prév. | |
+| diff. | difer. | |
+| Inference | Inferência | |
+| Intervals, tests, sample size | Intervalos, testes, tamanho de amostra | |
+| 1 degree of freedom | 1 grau de liberdade | |
+| {texto} degrees of freedom | {texto} graus de liberdade | |
+| Caution | Atenção | |
+| Method | Método | |
+| with fewer than 30 values in a sample, it only holds if the data are close to normal | com menos de 30 valores numa amostra, só vale se os dados forem perto da normal | |
+| it only holds if the data are close to normal, even with a large n | só vale se os dados forem perto da normal, mesmo com n grande | |
+| fewer than 5 successes or failures: the Wald interval covers less than the stated confidence | menos de 5 sucessos ou fracassos: o intervalo de Wald acerta menos que a confiança pedida | |
+| fewer than 5 successes or failures expected under H₀: z is a poor approximation, and {ingles} | menos de 5 sucessos ou fracassos esperados sob H₀: o z aproxima mal, e {portugues} | |
+| {conf} CI for {de_que} ({metodo}) | IC de {conf} para {de_que} ({metodo}) | |
+| Find the critical {letra} | Ache o {letra} crítico | |
+| Find the margin of error | Ache a margem de erro | |
+| Subtract and add the margin | Subtraia e some a margem | |
+| Margin of error | Margem de erro | |
+| Standard error | Erro padrão | |
+| Critical {letra} | {letra} crítico | |
+| Degrees of freedom | Graus de liberdade | |
+| Find the standard error | Ache o erro padrão | |
+| Find the proportion | Ache a proporção | |
+| Find the Wilson center, (x + z²/2) / (n + z²) | Ache o centro de Wilson, (x + z²/2) / (n + z²) | |
+| Find the Wilson margin, z · √(x(n − x)/n + z²/4) / (n + z²) | Ache a margem de Wilson, z · √(x(n − x)/n + z²/4) / (n + z²) | |
+| Observed proportion | Proporção observada | |
+| Critical z | z crítico | |
+| Wald interval | Intervalo de Wald | |
+| the Wald interval goes outside 0 to 1, where no proportion exists | o intervalo de Wald sai de 0 a 1, onde uma proporção não existe | |
+| Find (n − 1) · s² | Ache (n − 1) · s² | |
+| Find the critical χ² values | Ache os χ² críticos | |
+| Divide by each one | Divida por cada um | |
+| Interval for σ | Intervalo para σ | |
+| Critical χ² values | χ² críticos | |
+| Find the difference | Ache a diferença | |
+| Find the standard error, √(s₁²/n₁ + s₂²/n₂) | Ache o erro padrão, √(s₁²/n₁ + s₂²/n₂) | |
+| Adjust the degrees of freedom (Welch), with v = s²/n | Ajuste os graus de liberdade (Welch), com v = s²/n | |
+| Find the proportions | Ache as proporções | |
+| Find the standard error, with x(n − x)/n³ from each sample | Ache o erro padrão, com x(n − x)/n³ de cada amostra | |
+| the interval goes outside −1 to 1, where no difference in proportions exists | o intervalo sai de −1 a 1, onde uma diferença de proporções não existe | |
+| reject H₀ | rejeita H₀ | |
+| do not reject H₀ | não rejeita H₀ | |
+| Add the two tails of the standard normal | Some as duas caudas da normal padrão | |
+| Add the two tails of Student's t | Some as duas caudas da t de Student | |
+| Find the smaller tail | Ache a menor cauda | |
+| degrees of freedom: | graus de liberdade: | |
+| Double it, because the test is two-sided | Dobre, porque o teste é bilateral | |
+| {letra} statistic | Estatística {letra} | |
+| Distribution | Distribuição | |
+| standard normal, no degrees of freedom | normal padrão, sem graus de liberdade | |
+| Left one-sided p | p unilateral à esquerda | |
+| Right one-sided p | p unilateral à direita | |
+| At α = {} | Com α = {} | |
+| Calculate {letra} | Calcule {letra} | |
+| Student's t, one sample | t de Student, uma amostra | |
+| Find the standard error under H₀, √(p₀(1 − p₀)/n) | Ache o erro padrão sob H₀, √(p₀(1 − p₀)/n) | |
+| z, with the standard error under H₀ | z, com o erro padrão sob H₀ | |
+| the exact binomial is better | a binomial exata é melhor | |
+| Calculate χ², (n − 1) · s² / σ₀² | Calcule χ², (n − 1) · s² / σ₀² | |
+| χ² for one variance; p is twice the smaller tail | χ² de uma variância; p é o dobro da menor cauda | |
+| Welch's t, without assuming equal variances | t de Welch, sem supor variâncias iguais | |
+| Combine the samples into one proportion | Junte as amostras numa proporção só | |
+| Find the standard error, √(p(1 − p)(1/n₁ + 1/n₂)) with the combined p | Ache o erro padrão, √(p(1 − p)(1/n₁ + 1/n₂)) com o p das duas juntas | |
+| z, with the combined proportion | z, com a proporção combinada | |
+| Fisher's exact test is better | o teste exato de Fisher é melhor | |
+| Divide the variances, s₁² / s₂² | Divida as variâncias, s₁² / s₂² | |
+| F = s₁²/s₂²; p is twice the smaller tail | F = s₁²/s₂²; p é o dobro da menor cauda | |
+| Minimum n at {conf_texto} confidence | n mínimo com {conf_texto} de confiança | |
+| Round up | Arredonde para cima | |
+| Apply (z · σ / error)² | Aplique (z · σ / erro)² | |
+| Apply z² · p · (1 − p) / error² | Aplique z² · p · (1 − p) / erro² | |
+| this n gives fewer than 5 expected successes or failures, and the normal formula is a poor approximation | com este n esperam-se menos de 5 sucessos ou fracassos, e a fórmula pela normal aproxima mal | |
+| Find the critical z | Ache o z crítico | |
+| Find the shift, difference · √n / σ | Ache o deslocamento, diferença · √n / σ | |
+| Find the area beyond each critical value, with the shifted normal | Ache a área além de cada crítico, com a normal deslocada | |
+| Add them | Some as duas | |
+| Type II error (β) | Erro tipo II (β) | |
+| two-sided z, with known σ | z bilateral, com σ conhecido | |
+| Power to detect {} at α = {} | Poder para detectar {} com α = {} | |
+| negligible | desprezível | |
+| small | pequeno | |
+| medium | médio | |
+| large | grande | |
+| Pool the standard deviations, weighted by n − 1 | Junte os desvios, com pesos n − 1 | |
+| Divide the difference | Divida a diferença | |
+| Cohen's d, with the pooled standard deviation | d de Cohen, com o desvio combinado | |
+| Usual reading (Cohen) | Leitura usual (Cohen) | |
+| Pooled standard deviation | Desvio combinado | |
+| {nome} is too small: change the unit of the data | {nome} é pequeno demais: troque a unidade dos dados | |
+| the interval is too narrow for the display: the full limits are in the steps | o intervalo é estreito demais para o visor: os limites inteiros estão no passo a passo | |

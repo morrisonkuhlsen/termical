@@ -14,7 +14,7 @@ use crate::modo::{
 use crate::regressao::Pares;
 
 /// Abaixo disto um `f64` já perde algarismos.
-const MENOR_EXATO: f64 = 1e-307;
+pub(super) const MENOR_EXATO: f64 = 1e-307;
 /// Com menos pares, t depende de os resíduos serem perto da normal.
 const POUCOS_PARES: u64 = 30;
 
@@ -207,7 +207,7 @@ fn linha(tecla: &str, n: u64) -> String {
 }
 
 /// p tão pequeno que perde algarismos em `f64` aparece como limite.
-fn texto_de_p(p: &Medida, algarismos: usize) -> String {
+pub(super) fn texto_de_p(p: &Medida, algarismos: usize) -> String {
     if p.aproximado() < MENOR_EXATO {
         format!("< {}", numero(MENOR_EXATO, 1))
     } else {
@@ -215,7 +215,7 @@ fn texto_de_p(p: &Medida, algarismos: usize) -> String {
     }
 }
 
-fn resultado_de_p(p: &Medida) -> Resultado {
+pub(super) fn resultado_de_p(p: &Medida) -> Resultado {
     Resultado::Numero {
         texto: texto_de_p(p, ALGARISMOS_VISOR),
         valor: if p.aproximado() < MENOR_EXATO {

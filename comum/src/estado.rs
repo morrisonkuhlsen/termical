@@ -842,16 +842,31 @@ pub fn valor_que_cabe(texto: &str, cabe: impl Fn(&str) -> bool) -> String {
     menores.unwrap_or_else(|| "…".to_owned())
 }
 
+/// Limites longe de zero e perto um do outro levam mais algarismos: com 7, os de
+/// 1000000,1 a 1000000,3 pareceriam iguais.
+fn algarismos_do_intervalo(de: f64, ate: f64) -> usize {
+    /// Algarismos que sobram para a largura do intervalo.
+    const DA_LARGURA: f64 = 4.0;
+    /// Todo decimal com até 15 volta igual de um `f64`; além disso é ruído.
+    const MAIS: usize = 15;
+    let perdidos = (de.abs().max(ate.abs()) / (ate - de)).log10().ceil();
+    // A conversão satura, e leva a 0 o que não é número (limites iguais a zero).
+    ((perdidos + DA_LARGURA) as usize).clamp(ALGARISMOS_INTERVALO, MAIS)
+}
+
 /// Resultado numa linha só.
 pub fn em_texto(resultado: &Resultado) -> String {
     match resultado {
         Resultado::Numero { texto, .. } | Resultado::Texto(texto) => texto.clone(),
-        Resultado::Intervalo { de, ate } => format!(
-            "[{}{} {}]",
-            numero(*de, ALGARISMOS_INTERVALO),
-            separador(),
-            numero(*ate, ALGARISMOS_INTERVALO)
-        ),
+        Resultado::Intervalo { de, ate } => {
+            let algarismos = algarismos_do_intervalo(*de, *ate);
+            format!(
+                "[{}{} {}]",
+                numero(*de, algarismos),
+                separador(),
+                numero(*ate, algarismos)
+            )
+        }
         Resultado::Matriz(linhas) => {
             let linhas: Vec<String> = linhas
                 .iter()

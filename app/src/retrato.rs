@@ -128,14 +128,23 @@ fn retrata(b: &mut Bancada) -> Imagem {
     imagem
 }
 
-#[test]
-fn retrato() {
-    let Some(pasta) = std::env::var_os("RETRATO") else {
-        return;
-    };
-    let grava = |nome: &str, b: &mut Bancada| {
+/// Grava um retrato, se `RETRATO` diz onde. Cada teste roda na sua thread: pintar
+/// tudo num só levava minutos.
+fn grava(nome: &str, b: &mut Bancada) {
+    if let Some(pasta) = std::env::var_os("RETRATO") {
         retrata(b).grava(&Path::new(&pasta).join(format!("{nome}.ppm")));
-    };
+    }
+}
+
+fn sem_pasta() -> bool {
+    std::env::var_os("RETRATO").is_none()
+}
+
+#[test]
+fn retrato_formas() {
+    if sem_pasta() {
+        return;
+    }
     for tecla in ["sino", "barras", "muitas"] {
         for escuro in [false, true] {
             let mut b = Bancada::grafica(tecla);
@@ -143,6 +152,13 @@ fn retrato() {
             let tema = if escuro { "escuro" } else { "claro" };
             grava(&format!("{tecla}-{tema}"), &mut b);
         }
+    }
+}
+
+#[test]
+fn retrato_listas() {
+    if sem_pasta() {
+        return;
     }
     for tecla in [
         "reta", "hist", "raro", "milhão", "nuvem", "negativa", "plana",
@@ -153,6 +169,13 @@ fn retrato() {
             let tema = if escuro { "escuro" } else { "claro" };
             grava(&format!("lista-{tecla}-{tema}"), &mut b);
         }
+    }
+}
+
+#[test]
+fn retrato_tamanhos() {
+    if sem_pasta() {
+        return;
     }
     let mut b = Bancada::com_linhas(1000);
     grava("tabela-mil", &mut b);
@@ -168,8 +191,14 @@ fn retrato() {
     b.app.estado.cola(QUASE_PERFEITA);
     b.app.estado.executa(Comando::MostraAba(Aba::Grafico));
     grava("reg-quase", &mut b);
-    // Os modos de verdade, como abrem, com o painel e sem ele.
-    for modo in nucleo::modo::modos() {
+}
+
+/// Os modos de verdade, como abrem, com o painel e sem ele.
+fn retrata_modos(resto: usize) {
+    if sem_pasta() {
+        return;
+    }
+    for modo in nucleo::modo::modos().iter().skip(resto).step_by(3) {
         let mut b = Bancada::no_modo(modo.id());
         grava(modo.id(), &mut b);
         b.tamanho.x = 400.0;
@@ -181,4 +210,61 @@ fn retrato() {
             grava(&format!("{}-minima", modo.id()), &mut b);
         }
     }
+}
+
+#[test]
+fn retrato_modos_1() {
+    retrata_modos(0);
+}
+
+#[test]
+fn retrato_modos_2() {
+    retrata_modos(1);
+}
+
+#[test]
+fn retrato_modos_3() {
+    retrata_modos(2);
+}
+
+/// Inferência muda de campos, de gráfico e de avisos a cada tecla.
+fn retrata_inferencia(resto: usize) {
+    if sem_pasta() {
+        return;
+    }
+    let teclas = Bancada::no_modo("inf").app.estado.modo().teclas();
+    for (i, tecla) in teclas.iter().enumerate().skip(resto).step_by(5) {
+        let mut b = Bancada::no_modo("inf");
+        b.app.estado.executa(Comando::Funcao(i));
+        grava(&format!("inf-{}", tecla.id), &mut b);
+        b.app.estado.executa(Comando::MostraAba(Aba::Passos));
+        grava(&format!("inf-{}-passos", tecla.id), &mut b);
+        b.tamanho = eframe::egui::Vec2::from(crate::tema::JANELA_MINIMA);
+        grava(&format!("inf-{}-minima", tecla.id), &mut b);
+    }
+}
+
+#[test]
+fn retrato_inferencia_1() {
+    retrata_inferencia(0);
+}
+
+#[test]
+fn retrato_inferencia_2() {
+    retrata_inferencia(1);
+}
+
+#[test]
+fn retrato_inferencia_3() {
+    retrata_inferencia(2);
+}
+
+#[test]
+fn retrato_inferencia_4() {
+    retrata_inferencia(3);
+}
+
+#[test]
+fn retrato_inferencia_5() {
+    retrata_inferencia(4);
 }

@@ -682,3 +682,22 @@ fn tabela_com_valores_da_memoria() {
 fn modo(id: &str) -> usize {
     modos().iter().position(|m| m.id() == id).unwrap()
 }
+
+/// Os limites nunca parecem iguais quando são diferentes.
+#[test]
+fn intervalo_estreito_ganha_algarismos() {
+    for (de, ate, esperado) in [
+        (
+            48.697_762_301_395,
+            55.302_237_698_605,
+            "[48,69776; 55,30224]",
+        ),
+        (1_000_000.1, 1_000_000.3, "[1000000,1; 1000000,3]"),
+        (-1_000_000.3, -1_000_000.1, "[−1000000,3; −1000000,1]"),
+        (0.0, 0.25, "[0; 0,25]"),
+        (0.0, 0.0, "[0; 0]"),
+        (2.5, 2.5, "[2,5; 2,5]"),
+    ] {
+        assert_eq!(em_texto(&Resultado::Intervalo { de, ate }), esperado);
+    }
+}

@@ -184,7 +184,7 @@ pub(crate) fn na_faixa(sujeito: [&str; 2], valor: f64, menor: f64, maior: f64) -
     }))
 }
 
-fn inteiro(sujeito: [&str; 2], valor: f64, menor: f64, maior: f64) -> Result<(), Erro> {
+pub(crate) fn inteiro(sujeito: [&str; 2], valor: f64, menor: f64, maior: f64) -> Result<(), Erro> {
     if valor.fract() == 0.0 && (menor..=maior).contains(&valor) {
         return Ok(());
     }
@@ -1069,6 +1069,47 @@ impl Distribuicao {
                     })
                 }
             }
+        }
+    }
+
+    /// As caudas da χ² e da F em x = e^`ln_x`, para um x que não cabe em `f64`. A
+    /// cauda pode caber: com 1 grau, P(χ² ≤ 1e−400) é perto de 1e−200.
+    ///
+    /// Tão longe, a menor cauda é o primeiro termo da série (DLMF 8.7.1 e 8.17.7).
+    /// Ele é calculado num ponto que cabe e levado até x pela potência.
+    pub(crate) fn caudas_do_log(&self, ln_x: f64) -> Result<Caudas, Erro> {
+        const PONTO: f64 = 1e-200;
+        let termo = |no_ponto: f64, potencia: f64, ln_y: f64| {
+            valida(no_ponto * (potencia * (ln_y - PONTO.ln())).exp())
+        };
+        match *self {
+            D::QuiQuadrado { nu } if ln_x < PONTO.ln() => {
+                let a = nu / 2.0;
+                let ate = termo(
+                    poisson_bruta(a, PONTO, 1.0),
+                    a,
+                    ln_x - std::f64::consts::LN_2,
+                )?;
+                Ok(Caudas {
+                    ate,
+                    acima: 1.0 - ate,
+                })
+            }
+            D::F { nu1, nu2 } if ln_x.abs() > -PONTO.ln() => {
+                // 1/F tem os graus trocados: a cauda de cima vira a de baixo.
+                let baixo = ln_x < 0.0;
+                let (nu1, nu2) = if baixo { (nu1, nu2) } else { (nu2, nu1) };
+                let (a, b) = (nu1 / 2.0, nu2 / 2.0);
+                let no_ponto = binomial_bruta(a, b, PONTO, 1.0) * (b / (a + b));
+                let menor = termo(no_ponto, a, (nu1 / nu2).ln() - ln_x.abs())?;
+                let (ate, acima) = if baixo {
+                    (menor, 1.0 - menor)
+                } else {
+                    (1.0 - menor, menor)
+                };
+                Ok(Caudas { ate, acima })
+            }
+            _ => self.caudas(ln_x.exp().min(f64::MAX)),
         }
     }
 

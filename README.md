@@ -132,6 +132,9 @@ Your language is missing? [Help translate it](docs/TRANSLATING.md): no Rust need
   P(A∩B) greater than P(A), are refused with the rule they break.
 - **Takes a table.** Type x and P(x) row by row to get the expected value, E(X²), variance, standard deviation and
   entropy. A table that does not add up to 1 is refused, with how much is missing or left over.
+- **Infers.** Confidence intervals and tests for one or two means, proportions and variances, minimum sample size,
+  power and Cohen's d. Every test shows H₀, the statistic, the degrees of freedom and the three p-values, and says
+  when its conditions do not hold.
 - **Counts exactly.** Factorials, whole or down to a number (`60·59·…·55`), arrangements, combinations with and without repetition, circular
   permutations, derangements, multinomials, Stirling and Catalan numbers, with `n` up to 1000
   (200 for Stirling). 1000! does not overflow.
@@ -193,7 +196,7 @@ Found a wrong digit? Please [open an issue](https://github.com/morrisonkuhlsen/t
 - [x] 15 probability distributions with quantiles and plots
 - [x] Events, Bayes and random variables
 - [x] Descriptive statistics and regression
-- [ ] Confidence intervals and hypothesis tests
+- [x] Confidence intervals and hypothesis tests
 - [ ] Matrices, ANOVA, chi-squared and Markov chains
 - [x] Prebuilt binaries
 
